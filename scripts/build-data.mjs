@@ -1,0 +1,73 @@
+// Turns content/<language>/*.txt into public/data/<language>/*.json
+// and writes public/data/languages.json. Adding a language means adding
+// a folder under content/ with a language.json and one .txt file per pack.
+import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const CONTENT = join(ROOT, "content");
+const OUT = join(ROOT, "public", "data");
+
+export function itemId(es) {
+  return es
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function parsePack(text, packId) {
+  const items = [];
+  const seen = new Map();
+  let section = null;
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    if (line.startsWith("## ")) {
+      section = line.slice(3).trim();
+      return;
+    }
+    if (line.startsWith("#")) return;
+    const parts = line.split("|").map((s) => s.trim());
+    if (parts.length < 2 || parts.length > 3 || !parts[0] || !parts[1]) {
+      throw new Error(`${packId}.txt line ${i + 1}: expected "Spanish | English | note", got: ${raw}`);
+    }
+    const [es, en, note] = parts;
+    const id = itemId(es);
+    if (!id) throw new Error(`${packId}.txt line ${i + 1}: empty id for "${es}"`);
+    if (seen.has(id)) {
+      throw new Error(`${packId}.txt line ${i + 1}: "${es}" duplicates line ${seen.get(id)}`);
+    }
+    seen.set(id, i + 1);
+    const item = { id, es, en };
+    if (note) item.note = note;
+    if (section) item.section = section;
+    items.push(item);
+  });
+  return items;
+}
+
+async function main() {
+  const languages = [];
+  for (const dir of (await readdir(CONTENT, { withFileTypes: true })).filter((d) => d.isDirectory())) {
+    const meta = JSON.parse(await readFile(join(CONTENT, dir.name, "language.json"), "utf8"));
+    await mkdir(join(OUT, meta.code), { recursive: true });
+    const packs = [];
+    for (const pack of meta.packs) {
+      const items = parsePack(await readFile(join(CONTENT, dir.name, `${pack.id}.txt`), "utf8"), pack.id);
+      const file = `${meta.code}/${pack.id}.json`;
+      await writeFile(join(OUT, file), JSON.stringify({ id: pack.id, items }, null, 0) + "\n");
+      packs.push({ ...pack, file, count: items.length });
+      console.log(`${meta.code}/${pack.id}: ${items.length} items`);
+    }
+    languages.push({ ...meta, packs });
+  }
+  await writeFile(join(OUT, "languages.json"), JSON.stringify({ languages }, null, 2) + "\n");
+}
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
+  main().catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });
+}

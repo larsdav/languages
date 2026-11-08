@@ -1,0 +1,29 @@
+{
+  "code": "es-MX",
+  "name": "Spanish (Mexico)",
+  "speechLang": "es-MX",
+  "speechFallbacks": ["es-US", "es-419", "es"],
+  "packs": [
+    {
+      "id": "essentials",
+      "title": "Essentials",
+      "description": "Greetings, politeness, and the phrases that keep a conversation going.",
+      "kind": "phrases",
+      "defaultEnabled": true
+    },
+    {
+      "id": "core",
+      "title": "Core words",
+      "description": "About 500 of the most common words, underneath everything else.",
+      "kind": "words",
+      "defaultEnabled": true
+    },
+    {
+      "id": "getting-around",
+      "title": "Getting around",
+      "description": "Directions, taxis, buses, tickets, the airport, and a rental car.",
+      "kind": "phrases",
+      "defaultEnabled": true
+    }
+  ]
+}

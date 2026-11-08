@@ -1,0 +1,64 @@
+# Essentials pack — Mexican Spanish
+# Format: Spanish | English | optional note
+# Every line still needs a check against a dictionary and native-speaker audio.
+
+Hola | Hello
+Buenos días | Good morning
+Buenas tardes | Good afternoon
+Buenas noches | Good evening; good night
+¿Qué tal? | How's it going?
+¿Cómo está? | How are you? (formal)
+¿Cómo estás? | How are you? (informal)
+Bien, gracias. ¿Y usted? | Fine, thanks. And you? (formal)
+Mucho gusto | Nice to meet you
+Igualmente | Likewise
+Me llamo… | My name is…
+¿Cómo se llama? | What's your name? (formal)
+¿De dónde es usted? | Where are you from? (formal)
+Soy de Estados Unidos | I'm from the United States
+Vivo en… | I live in…
+Adiós | Goodbye
+Hasta luego | See you later
+Nos vemos | See you
+Por favor | Please
+Gracias | Thank you
+Muchas gracias | Thank you very much
+De nada | You're welcome
+Con permiso | Excuse me (to get past someone)
+Disculpe | Excuse me (to get attention); sorry (formal)
+Perdón | Sorry; pardon me
+Lo siento | I'm sorry
+Sí, claro | Yes, of course
+¡Claro que sí! | Of course!
+No, gracias | No, thank you
+Está bien | It's okay; all right
+Un momento, por favor | One moment, please
+No entiendo | I don't understand
+No sé | I don't know
+No hablo mucho español | I don't speak much Spanish
+Estoy aprendiendo español | I'm learning Spanish
+¿Habla inglés? | Do you speak English? (formal)
+Más despacio, por favor | Slower, please
+¿Puede repetir, por favor? | Can you repeat that, please? (formal)
+¿Mande? | Pardon? Sorry? | The polite Mexican way to ask someone to repeat
+¿Cómo se dice… en español? | How do you say… in Spanish?
+¿Qué significa…? | What does… mean?
+Tengo una pregunta | I have a question
+Necesito ayuda | I need help
+¿Me puede ayudar? | Can you help me? (formal)
+¿Dónde está el baño? | Where is the bathroom?
+¿Cuánto cuesta? | How much does it cost?
+Quiero… | I want…
+Quisiera… | I would like… | Softer and more polite than quiero
+¿Qué hora es? | What time is it?
+Es la una | It's one o'clock
+Son las tres y media | It's three thirty
+Bienvenido | Welcome | Bienvenida to a woman
+¡Que tenga buen día! | Have a nice day! (formal)
+Que le vaya bien | Take care (lit. may it go well for you)
+¡Buen provecho! | Enjoy your meal! | Said to people eating, even strangers
+¡Salud! | Cheers!; Bless you!
+Ahorita | Right now; in a little while | In Mexico it can mean now, soon, or much later
+¡Órale! | OK!; Wow!; Come on! | Very common Mexican slang
+¡Qué padre! | How cool! | Mexican slang
+¿Bueno? | Hello? (answering the phone) | Mexico

@@ -1,0 +1,560 @@
+# Core pack — about 500 of the most common words, Mexican usage where it differs
+# Format: Spanish | English | optional note
+
+## Little words
+el / la | the (singular)
+los / las | the (plural)
+un / una | a; an
+unos / unas | some
+y | and
+o | or
+pero | but
+porque | because
+si | if
+sí | yes
+no | no; not
+que | that; than
+de | of; from
+a | to; at
+en | in; on; at
+con | with
+sin | without
+por | for; by; through | Cause, route, or exchange: gracias por todo
+para | for; in order to | Purpose or destination: es para ti
+sobre | on; about
+entre | between; among
+hasta | until; up to
+desde | from; since
+hacia | toward
+durante | during
+como | like; as
+cuando | when
+donde | where
+muy | very
+más | more
+menos | less
+también | also; too
+tampoco | not either; neither
+ya | already; now
+todavía | still; yet
+aquí | here
+allí | there
+ahí | there (nearby)
+ahora | now
+hoy | today
+mañana | tomorrow
+ayer | yesterday
+siempre | always
+nunca | never
+a veces | sometimes
+bien | well; fine
+mal | badly
+mucho | a lot; much
+poco | a little; not much
+todo | all; everything
+nada | nothing
+algo | something
+alguien | someone
+nadie | nobody
+cada | each; every
+otro | other; another
+mismo | same
+tan | so; as
+casi | almost
+solo | only; just
+luego | later; then
+después | after; afterwards
+antes | before
+pronto | soon
+tarde | late
+temprano | early
+cerca | near
+lejos | far
+dentro | inside
+fuera | outside
+arriba | up; upstairs
+abajo | down; downstairs
+detrás | behind
+al lado | next to
+enfrente | across; opposite
+
+## People and pointing words
+yo | I
+tú | you (informal)
+usted | you (formal)
+él | he
+ella | she
+nosotros | we
+ustedes | you all | In Latin America, used for both formal and informal plural
+ellos / ellas | they
+me | me; myself
+te | you; yourself (informal)
+le | to him; to her; to you (formal)
+lo | it; him
+la | it; her
+nos | us; ourselves
+se | himself; herself; themselves
+mi | my
+tu | your (informal)
+su | his; her; their; your (formal)
+nuestro | our
+este / esta | this
+ese / esa | that
+esto | this (thing)
+eso | that (thing)
+aquel | that (over there)
+qué | what
+quién | who
+cuál | which
+cuánto | how much
+cuántos | how many
+cómo | how
+dónde | where
+cuándo | when
+por qué | why
+
+## Verbs
+ser | to be (identity, traits)
+estar | to be (location, state)
+tener | to have
+haber | to have (helper verb) | hay = there is; there are
+hacer | to do; to make
+ir | to go
+poder | can; to be able to
+decir | to say; to tell
+dar | to give
+ver | to see
+saber | to know (facts)
+conocer | to know (people, places)
+querer | to want; to love
+llegar | to arrive
+pasar | to pass; to happen; to spend (time)
+deber | must; to owe
+poner | to put
+parecer | to seem
+quedar | to stay; to remain | Quedar en = to agree to meet
+creer | to believe; to think
+hablar | to speak; to talk
+llevar | to carry; to take; to wear
+dejar | to leave; to let
+seguir | to follow; to continue
+encontrar | to find
+llamar | to call
+venir | to come
+pensar | to think
+salir | to go out; to leave
+volver | to come back
+regresar | to return; to go back | Very common in Mexico
+tomar | to take; to drink
+entender | to understand
+trabajar | to work
+vivir | to live
+comer | to eat
+beber | to drink
+pedir | to ask for; to order
+pagar | to pay
+comprar | to buy
+vender | to sell
+buscar | to look for
+necesitar | to need
+esperar | to wait; to hope
+abrir | to open
+cerrar | to close
+empezar | to begin
+terminar | to finish
+escribir | to write
+leer | to read
+escuchar | to listen
+oír | to hear
+mirar | to look at; to watch
+sentir | to feel
+dormir | to sleep
+jugar | to play (a game)
+caminar | to walk
+correr | to run
+manejar | to drive | Mexico; Spain says conducir
+viajar | to travel
+cambiar | to change
+ayudar | to help
+usar | to use
+mostrar | to show
+preguntar | to ask (a question)
+contestar | to answer
+recordar | to remember
+olvidar | to forget
+aprender | to learn
+enseñar | to teach; to show
+estudiar | to study
+gustar | to be pleasing | Me gusta = I like it
+encantar | to delight | Me encanta = I love it
+importar | to matter
+faltar | to be missing; to lack
+costar | to cost
+perder | to lose; to miss (a bus)
+ganar | to win; to earn
+subir | to go up; to get on
+bajar | to go down; to get off
+entrar | to go in; to enter
+cruzar | to cross
+parar | to stop
+traer | to bring
+mandar | to send; to order
+recibir | to receive
+conseguir | to get; to obtain
+intentar | to try
+preparar | to prepare
+cocinar | to cook
+limpiar | to clean
+lavar | to wash
+bañarse | to shower; to bathe
+levantarse | to get up
+sentarse | to sit down
+acostarse | to go to bed
+descansar | to rest
+visitar | to visit
+reservar | to book; to reserve
+rentar | to rent | Mexico; Spain says alquilar
+cobrar | to charge (money)
+cancelar | to cancel
+repetir | to repeat
+explicar | to explain
+contar | to count; to tell (a story)
+llover | to rain
+nacer | to be born
+morir | to die
+casarse | to get married
+llorar | to cry
+reír | to laugh
+cantar | to sing
+bailar | to dance
+nadar | to swim
+volar | to fly
+elegir | to choose
+decidir | to decide
+acabar | to finish | Acabar de + verb = to have just done
+mover | to move
+cargar | to carry; to charge (a phone)
+funcionar | to work (machines)
+romper | to break
+arreglar | to fix
+probar | to try; to taste
+tocar | to touch; to play (an instrument)
+guardar | to keep; to put away
+quitar | to remove; to take off
+sacar | to take out
+ofrecer | to offer
+servir | to serve; to be useful
+caer | to fall
+avisar | to let know; to warn
+platicar | to chat | Mexico; Spain says charlar
+apurarse | to hurry | ¡Apúrate! = Hurry up!
+extrañar | to miss (someone)
+invitar | to invite
+compartir | to share
+
+## People and home
+la persona | person
+la gente | people | Singular in Spanish: la gente es amable
+el hombre | man
+la mujer | woman; wife
+el niño | boy; child | la niña = girl
+el señor | sir; Mr.; gentleman
+la señora | ma'am; Mrs.; lady
+la señorita | miss; young woman
+el amigo | friend | la amiga = female friend
+la familia | family
+el padre | father
+la madre | mother
+los papás | parents | Mexico; also los padres
+el hijo | son | la hija = daughter
+el hermano | brother | la hermana = sister
+el esposo | husband | la esposa = wife
+el novio | boyfriend; groom | la novia = girlfriend; bride
+el abuelo | grandfather | la abuela = grandmother
+el bebé | baby
+el nombre | name
+la casa | house; home
+la puerta | door
+la ventana | window
+el cuarto | room | Common in Mexico
+la habitación | room; hotel room
+el baño | bathroom
+la cocina | kitchen
+la cama | bed
+la mesa | table
+la silla | chair
+la llave | key; faucet
+
+## Food and money
+el agua | water | Feminine, but takes el: el agua fría
+la comida | food; meal; lunch | In Mexico, la comida is often the big midday meal
+el desayuno | breakfast
+la cena | dinner
+el pan | bread
+la carne | meat
+el pollo | chicken
+el pescado | fish (as food)
+el huevo | egg
+la fruta | fruit
+la verdura | vegetable
+el arroz | rice
+los frijoles | beans
+la tortilla | tortilla | In Mexico, a flat corn or flour bread
+el queso | cheese
+la sal | salt
+el azúcar | sugar
+el café | coffee; café
+el té | tea
+la leche | milk
+el jugo | juice | Latin America; Spain says zumo
+la cerveza | beer
+el vino | wine
+la cuenta | bill; check; account
+la propina | tip
+el dinero | money
+el precio | price
+el peso | peso; weight
+el dólar | dollar
+la tarjeta | card
+el efectivo | cash
+el cambio | change; exchange
+
+## Places and travel
+la tienda | store; shop
+el mercado | market
+el restaurante | restaurant
+el hotel | hotel
+el banco | bank; bench
+la farmacia | pharmacy
+el hospital | hospital
+el doctor | doctor | la doctora = female doctor; also el médico
+la policía | police
+la escuela | school
+la iglesia | church
+el museo | museum
+la playa | beach
+el mar | sea
+el río | river
+la montaña | mountain
+el parque | park
+la ciudad | city
+el pueblo | town; village
+el país | country
+el mundo | world
+la calle | street
+la avenida | avenue
+la esquina | corner (of a street)
+la cuadra | block (of a city) | Latin America
+el centro | center; downtown
+el lugar | place
+el camino | road; way
+el carro | car | Mexico and Florida; Spain says el coche
+el camión | bus; truck | In Mexico, often a city bus
+el autobús | bus
+el taxi | taxi
+el avión | airplane
+el tren | train
+el aeropuerto | airport
+la estación | station; season
+el boleto | ticket | Latin America; Spain says billete
+el viaje | trip
+la maleta | suitcase
+el pasaporte | passport
+el mapa | map | Masculine despite ending in -a
+el edificio | building
+el piso | floor; apartment
+el estacionamiento | parking lot | Mexico
+la gasolina | gasoline
+la izquierda | left
+la derecha | right
+
+## Things and ideas
+el teléfono | telephone
+el celular | cell phone | Latin America; Spain says móvil
+la computadora | computer | Latin America; Spain says ordenador
+el correo | mail; email
+la llamada | phone call
+la carta | letter; menu
+el libro | book
+el papel | paper; role
+la foto | photo | Feminine: short for la fotografía
+la música | music
+la película | movie
+el juego | game
+la fiesta | party
+el cumpleaños | birthday
+la cosa | thing
+el trabajo | work; job
+la vida | life
+el amor | love
+la parte | part
+la mitad | half
+el problema | problem | Masculine despite ending in -a
+la pregunta | question
+la respuesta | answer
+la idea | idea
+la verdad | truth
+la palabra | word
+el idioma | language | Masculine despite ending in -a
+el español | Spanish (language)
+el inglés | English (language)
+la historia | history; story
+la clase | class; kind
+el número | number
+el color | color
+la ropa | clothes
+la camisa | shirt
+los zapatos | shoes
+el perro | dog
+el gato | cat
+la ayuda | help
+
+## Body and health
+el cuerpo | body
+la cabeza | head
+la mano | hand | Feminine despite ending in -o
+el pie | foot
+el ojo | eye
+la boca | mouth
+el diente | tooth
+el estómago | stomach
+la espalda | back
+el corazón | heart
+el dolor | pain
+la salud | health
+
+## Time and weather
+el tiempo | time; weather
+la hora | hour; time (of day)
+el minuto | minute
+el día | day | Masculine despite ending in -a
+la semana | week
+el mes | month
+el año | year
+la mañana | morning
+la tarde | afternoon
+la noche | night
+la vez | time; occasion | Una vez = once
+el fin de semana | weekend
+el lunes | Monday | Days are not capitalized in Spanish
+el martes | Tuesday
+el miércoles | Wednesday
+el jueves | Thursday
+el viernes | Friday
+el sábado | Saturday
+el domingo | Sunday
+enero | January | Months are not capitalized in Spanish
+febrero | February
+marzo | March
+abril | April
+mayo | May
+junio | June
+julio | July
+agosto | August
+septiembre | September
+octubre | October
+noviembre | November
+diciembre | December
+el sol | sun
+la lluvia | rain
+el calor | heat | Hace calor = it's hot (weather)
+el frío | cold | Hace frío = it's cold (weather)
+
+## Describing words
+bueno | good
+malo | bad
+grande | big; great
+pequeño | small | In Mexico, chico and chiquito are common too
+nuevo | new
+viejo | old
+joven | young
+largo | long
+corto | short (length)
+alto | tall; high
+bajo | short (height); low
+primero | first
+último | last
+mejor | better; best
+peor | worse; worst
+mayor | older; bigger
+menor | younger; smaller
+importante | important
+posible | possible
+fácil | easy
+difícil | difficult
+bonito | pretty; nice
+lindo | pretty; lovely
+feo | ugly
+caro | expensive
+barato | cheap
+rápido | fast
+lento | slow
+caliente | hot (to the touch)
+limpio | clean
+sucio | dirty
+lleno | full
+vacío | empty
+abierto | open
+cerrado | closed
+listo | ready; clever | Estar listo = ready; ser listo = clever
+cansado | tired
+enfermo | sick
+contento | happy; pleased
+feliz | happy
+triste | sad
+enojado | angry | Latin America; Spain says enfadado
+ocupado | busy
+libre | free; available
+gratis | free (no cost)
+seguro | safe; sure
+peligroso | dangerous
+rico | rich; delicious
+sabroso | tasty
+cierto | true; certain
+claro | clear; of course
+diferente | different
+igual | same; equal
+juntos | together
+roto | broken
+amable | kind
+simpático | nice; friendly
+tranquilo | calm; quiet
+blanco | white
+negro | black
+rojo | red
+azul | blue
+verde | green
+amarillo | yellow
+
+## Numbers
+cero | zero
+uno | one
+dos | two
+tres | three
+cuatro | four
+cinco | five
+seis | six
+siete | seven
+ocho | eight
+nueve | nine
+diez | ten
+once | eleven
+doce | twelve
+trece | thirteen
+catorce | fourteen
+quince | fifteen
+dieciséis | sixteen
+diecisiete | seventeen
+dieciocho | eighteen
+diecinueve | nineteen
+veinte | twenty
+treinta | thirty
+cuarenta | forty
+cincuenta | fifty
+sesenta | sixty
+setenta | seventy
+ochenta | eighty
+noventa | ninety
+cien | one hundred | Ciento before another number: ciento uno
+quinientos | five hundred
+mil | one thousand
