@@ -45,4 +45,5 @@ npm run dev       # local server via wrangler
 npm run deploy    # build, test, deploy to Cloudflare Workers (workers.dev)
 ```
 
-Hosting is static assets on Cloudflare Workers, with no server code yet.
+`npm run build` also packs `public/` into `dist/worker.js`, a small Worker that
+serves the files, which `wrangler deploy` uploads.

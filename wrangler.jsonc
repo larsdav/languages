@@ -1,7 +1,8 @@
 {
-  // Static site on Cloudflare Workers (static assets are free and unlimited).
+  // The site's files are bundled into one Worker by scripts/bundle-worker.mjs.
   "name": "languages",
+  "main": "dist/worker.js",
   "compatibility_date": "2026-11-01",
-  "assets": { "directory": "./public" },
-  "workers_dev": true
+  "workers_dev": true,
+  "preview_urls": false
 }
