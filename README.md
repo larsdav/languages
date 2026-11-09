@@ -66,10 +66,18 @@ For local development put `DEV_USER=you@example.com` (and optionally
 
 ```
 npm install
-npm test          # scheduler and content checks
+npm test          # scheduler, content, sync and sign-in checks
 npm run dev       # local server via wrangler
-npm run deploy    # build, test, deploy to Cloudflare Workers (workers.dev)
+npm run deploy    # manual deploy: build, test, deploy to Cloudflare Workers
 ```
+
+## Deploys
+
+`main` is the production branch. Every push to `main` deploys automatically
+through Cloudflare Workers Builds: it runs `npm run build && npm test`, and
+only if that passes, `npx wrangler deploy`. Build logs are in the Cloudflare
+dashboard under Workers & Pages → languages → Deployments. Secrets such as
+`ACCESS_EMAILS` live on the Worker and survive deploys.
 
 `npm run build` also packs `public/` into `dist/assets.js`, which
 `src/worker.js` serves alongside the API.
