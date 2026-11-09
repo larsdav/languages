@@ -1,0 +1,116 @@
+{
+  "scenarios": [
+    {
+      "id": "taqueria",
+      "title": "Order at a taquería",
+      "scene": "A busy taco stand in Mexico City. The taquero is friendly and quick.",
+      "partner": "a friendly taquero (taco cook) at a street stand in Mexico City",
+      "goal": "Order tacos and a drink, ask what something is, and ask how much it all costs.",
+      "opener": { "es": "¡Buenas! ¿Qué le damos?", "en": "Hi there! What can we get you?" },
+      "phrases": [
+        { "es": "Me da tres tacos de…, por favor", "en": "I'll have three … tacos, please" },
+        { "es": "¿Qué es…?", "en": "What is…?" },
+        { "es": "¿Con todo?", "en": "With everything?" },
+        { "es": "¿Cuánto es?", "en": "How much is it?" }
+      ]
+    },
+    {
+      "id": "directions",
+      "title": "Find the museum",
+      "scene": "You're on a street corner in Guadalajara and stop someone to ask the way.",
+      "partner": "a helpful local woman on the street in Guadalajara",
+      "goal": "Ask how to get to the Museo Cabañas, whether it's far, and whether you can walk.",
+      "opener": { "es": "¿Sí? ¿Le puedo ayudar en algo?", "en": "Yes? Can I help you with something?" },
+      "phrases": [
+        { "es": "¿Cómo llego a…?", "en": "How do I get to…?" },
+        { "es": "¿Está lejos?", "en": "Is it far?" },
+        { "es": "¿Puedo ir caminando?", "en": "Can I walk there?" },
+        { "es": "Más despacio, por favor", "en": "Slower, please" }
+      ]
+    },
+    {
+      "id": "hotel",
+      "title": "Check in at a hotel",
+      "scene": "The front desk of a small hotel in Oaxaca.",
+      "partner": "a polite front-desk clerk at a small hotel in Oaxaca",
+      "goal": "Check in under your reservation, ask about breakfast, and get the wifi password.",
+      "opener": { "es": "Buenas tardes, bienvenido. ¿Tiene reservación?", "en": "Good afternoon, welcome. Do you have a reservation?" },
+      "phrases": [
+        { "es": "Tengo una reservación a nombre de…", "en": "I have a reservation under the name…" },
+        { "es": "¿Está incluido el desayuno?", "en": "Is breakfast included?" },
+        { "es": "¿Cuál es la contraseña del wifi?", "en": "What's the wifi password?" },
+        { "es": "¿A qué hora es la salida?", "en": "What time is checkout?" }
+      ]
+    },
+    {
+      "id": "market",
+      "title": "Bargain at the market",
+      "scene": "A craft market stall in San Miguel de Allende. Prices are open to bargaining.",
+      "partner": "a good-humored vendor at a craft market stall who sells woven bags and blankets and likes to bargain",
+      "goal": "Ask the price of something, bargain it down a little, and agree on a price.",
+      "opener": { "es": "Pásele, pásele. ¿Qué le enseño?", "en": "Come in, come in. What can I show you?" },
+      "phrases": [
+        { "es": "¿Cuánto cuesta esto?", "en": "How much is this?" },
+        { "es": "Es un poco caro", "en": "It's a bit expensive" },
+        { "es": "¿Me lo deja en…?", "en": "Will you let me have it for…?" },
+        { "es": "Está bien, me lo llevo", "en": "Okay, I'll take it" }
+      ]
+    },
+    {
+      "id": "taxi",
+      "title": "Take a taxi",
+      "scene": "You get into a taxi outside the Cancún bus station.",
+      "partner": "a chatty taxi driver in Cancún",
+      "goal": "Say where you're going, agree on the price before leaving, and make small talk.",
+      "opener": { "es": "Buenas noches. ¿A dónde vamos?", "en": "Good evening. Where are we going?" },
+      "phrases": [
+        { "es": "Al hotel…, por favor", "en": "To the … hotel, please" },
+        { "es": "¿Cuánto cuesta?", "en": "How much does it cost?" },
+        { "es": "¿Acepta tarjeta?", "en": "Do you take cards?" },
+        { "es": "Aquí está bien", "en": "Here is fine" }
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "title": "At the pharmacy",
+      "scene": "A pharmacy counter in Puerto Vallarta. You've had a stomachache since last night.",
+      "partner": "a calm, kind pharmacist in Puerto Vallarta",
+      "goal": "Describe your symptoms, ask for something to help, and ask how to take it.",
+      "opener": { "es": "Buenos días. ¿En qué le puedo ayudar?", "en": "Good morning. How can I help you?" },
+      "phrases": [
+        { "es": "Me duele el estómago", "en": "My stomach hurts" },
+        { "es": "Desde anoche", "en": "Since last night" },
+        { "es": "¿Tiene algo para…?", "en": "Do you have something for…?" },
+        { "es": "¿Cada cuántas horas lo tomo?", "en": "How many hours apart do I take it?" }
+      ]
+    },
+    {
+      "id": "lost-luggage",
+      "title": "Lost luggage",
+      "scene": "The baggage office at Mexico City airport. Your suitcase didn't arrive.",
+      "partner": "an airline baggage agent at Mexico City airport",
+      "goal": "Report your missing suitcase, describe it, and give your hotel so they can deliver it.",
+      "opener": { "es": "Buenas tardes. ¿Qué pasó?", "en": "Good afternoon. What happened?" },
+      "phrases": [
+        { "es": "Mi maleta no llegó", "en": "My suitcase didn't arrive" },
+        { "es": "Es grande y azul", "en": "It's big and blue" },
+        { "es": "Vengo de…", "en": "I'm coming from…" },
+        { "es": "Me quedo en el hotel…", "en": "I'm staying at the … hotel" }
+      ]
+    },
+    {
+      "id": "neighbor",
+      "title": "Chat with a neighbor",
+      "scene": "Your neighbor in Miami, originally from Cuba, says hello by the mailboxes.",
+      "partner": "a warm, talkative neighbor in Miami who is originally from Cuba and loves to chat about family and food",
+      "goal": "Introduce yourself, say where you're from and what you do, and ask your neighbor a question about themselves.",
+      "opener": { "es": "¡Hola, vecino! ¿Cómo le va?", "en": "Hi, neighbor! How's it going?" },
+      "phrases": [
+        { "es": "Me llamo…", "en": "My name is…" },
+        { "es": "Soy de…", "en": "I'm from…" },
+        { "es": "Trabajo en…", "en": "I work in…" },
+        { "es": "¿Y usted? ¿Hace cuánto vive aquí?", "en": "And you? How long have you lived here?" }
+      ]
+    }
+  ]
+}

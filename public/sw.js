@@ -1,10 +1,11 @@
 // Network first, falling back to the cache, so the app works offline
 // but always picks up new content when online. The API is never cached.
-const CACHE = "lp-v2";
+const CACHE = "lp-v3";
 const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg",
   "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js",
   "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json",
-  "data/es-MX/food-lodging.json", "data/es-MX/shopping-money.json", "data/es-MX/listening.json"];
+  "data/es-MX/food-lodging.json", "data/es-MX/shopping-money.json", "data/es-MX/health-emergencies.json",
+  "data/es-MX/listening.json", "data/es-MX/scenarios.json"];
 
 self.addEventListener("install", (e) => {
   // Cache what we can; a sign-in redirect must not stop the install.

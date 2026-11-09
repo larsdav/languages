@@ -42,7 +42,15 @@
       "description": "Prices, bargaining at markets, paying, and tipping.",
       "kind": "phrases",
       "defaultEnabled": true
+    },
+    {
+      "id": "health-emergencies",
+      "title": "Health and emergencies",
+      "description": "Pharmacy, doctor, lost items, and asking for help.",
+      "kind": "phrases",
+      "defaultEnabled": true
     }
   ],
-  "listening": "listening.json"
+  "listening": "listening.json",
+  "scenarios": "scenarios.json"
 }

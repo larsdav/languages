@@ -4,12 +4,12 @@ import { compareSpeech, verdict } from "./compare.js";
 import { mergeProgress } from "./merge.js";
 import { canRecord, startRecording, transcribe } from "./recorder.js";
 import { speak, speakDialogue, stopSpeaking, spanishVoices, speechSupported } from "./speech.js";
-import { whoAmI, pushProgress } from "./sync.js";
+import { whoAmI, pushProgress, sendChat } from "./sync.js";
 
 const APP_NAME = "Spanish Practice"; // working name until one is chosen
 const STORE_KEY = "lp:v1";
 const SHORT_DAY = { phases: ["cards", "speak"], maxCards: 20, maxMinutes: 5, maxNew: 3, repeats: 2 };
-const FULL_DAY = { phases: ["cards", "speak", "listen"], maxCards: 250, maxMinutes: 10, repeats: 5 };
+const FULL_DAY = { phases: ["cards", "speak", "listen", "talk"], maxCards: 250, maxMinutes: 8, repeats: 4 };
 
 const $app = document.getElementById("app");
 const esc = (s) =>
@@ -21,6 +21,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 let lang = null; // language metadata
 let packs = {}; // id -> { ...meta, items, byId }
 let passages = []; // listening dialogues
+let scenarios = []; // conversation scenarios
 let progress = null;
 let session = null;
 // Sign-in and sync. status: checking | on | signin | offline | error
@@ -35,13 +36,14 @@ function defaultProgress() {
     history: {},
     flags: {},
     listening: {},
+    talks: {},
     settings: { newPerDay: 12, autoPlay: true, rate: 0.9, voiceURI: null, enabledPacks: {}, t: 0 },
   };
 }
 
 function normalizeProgress(p) {
   const d = defaultProgress();
-  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, flags: p.flags || {} };
+  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, talks: p.talks || {}, flags: p.flags || {} };
 }
 
 function load() {
@@ -270,11 +272,12 @@ function homeView() {
     </section>
     ${doneToday ? `<p class="note good">Today's practice is done. Extra sessions still help.</p>` : ""}
     <div class="actions">
-      <button class="primary big" data-start="full">Start session<small>Flashcards, speaking and listening · 20 to 30 minutes</small></button>
+      <button class="primary big" data-start="full">Start session<small>Flashcards, speaking, listening and a conversation · 20 to 30 minutes</small></button>
       <button class="secondary big" data-start="short">Short day<small>Flashcards and two phrases aloud · about 8 minutes</small></button>
     </div>
     <nav class="menu">
-      <button class="link" data-start="listen">Listening only</button>
+      <button class="link" data-go="talks">Conversation</button>
+      <button class="link" data-start="listen">Listening</button>
       <button class="link" data-go="packs">Word packs</button>
       <button class="link" data-go="settings">Settings</button>
     </nav>
@@ -438,6 +441,11 @@ function startSession(mode) {
     session = { mode, cfg: { phases: ["listen"] }, phase: 0, started: Date.now(), graded: 0, learned: 0, speakScores: [] };
     return nextPhase(true);
   }
+  if (mode.startsWith("talk:")) {
+    const sc = scenarios.find((x) => x.id === mode.slice(5));
+    session = { mode: "talk", cfg: { phases: ["talk"] }, phase: 0, started: Date.now(), graded: 0, learned: 0, speakScores: [], talkScenario: sc };
+    return nextPhase(true);
+  }
   const cfg = mode === "short" ? SHORT_DAY : FULL_DAY;
   const t = today();
   const { due, fresh } = srs.collect(enabledPacks(), progress.cards, t);
@@ -471,6 +479,11 @@ function nextPhase(first = false) {
   if (phase === "cards") return cardView();
   if (phase === "speak") return speakView();
   if (phase === "listen") return listenView();
+  if (phase === "talk") {
+    // Conversations need the server; skip quietly when not signed in.
+    if (account.status !== "on" || !scenarios.length) return nextPhase();
+    return talkView();
+  }
 }
 
 function timeUp() {
@@ -734,13 +747,212 @@ function listenView() {
   document.getElementById("quit").onclick = () => doneView();
 }
 
+// ---------- conversation ----------
+
+function talksView() {
+  const on = account.status === "on";
+  const rows = scenarios
+    .map((sc) => {
+      const t = progress.talks[sc.id];
+      return `<li><button class="scenario" data-start="talk:${esc(sc.id)}" ${on ? "" : "disabled"}>
+        <strong>${esc(sc.title)}</strong>${t?.completed ? ` <span class="tag done-tag">✓ done</span>` : ""}
+        <span class="small muted">${esc(sc.goal)}</span>
+      </button></li>`;
+    })
+    .join("");
+  render(`${header(true)}
+  <main>
+    <h1>Conversation</h1>
+    <p class="muted">Chat with a local in a travel scene. Type or say your answer in Spanish; you'll get a gentle correction on each message.</p>
+    ${on ? "" : `<p class="note warn">Conversations need sign-in, which isn't set up yet. ${esc(syncLine())}</p>`}
+    <ul class="scenarios">${rows}</ul>
+  </main>`);
+}
+
+function pickScenario() {
+  return [...scenarios].sort((a, b) => (progress.talks[a.id]?.t || 0) - (progress.talks[b.id]?.t || 0))[0];
+}
+
+let talkRecording = null;
+
+function talkView() {
+  if (!session.talk) {
+    const sc = session.talkScenario || pickScenario();
+    session.talk = { s: sc, msgs: [{ role: "assistant", es: sc.opener.es, en: sc.opener.en }], busy: false, turns: 0, fixes: 0, goal: false, error: null, showHints: false };
+    session.talk.speakFirst = true;
+  }
+  const T = session.talk;
+  const draft = document.getElementById("talkInput")?.value || T.draft || "";
+  const bubbles = T.msgs
+    .map((m, k) => {
+      if (m.role === "assistant") {
+        return `<li class="bubble them">
+          <p class="es" lang="${esc(lang.code)}">${esc(m.es)}</p>
+          ${m.showEn ? `<p class="en">${esc(m.en)}</p>` : ""}
+          <span class="bubble-tools">
+            <button class="icon sm" data-say="${esc(m.es)}" aria-label="Play">🔊</button>
+            <button class="icon sm" data-slow="${esc(m.es)}" aria-label="Play slowly">🐢</button>
+            ${m.en ? `<button class="link small" data-en="${k}">${m.showEn ? "Hide English" : "English"}</button>` : ""}
+          </span>
+        </li>`;
+      }
+      const f = m.feedback;
+      return `<li class="bubble me">
+        <p class="es" lang="${esc(lang.code)}">${esc(m.es)}</p>
+        ${
+          f
+            ? f.ok
+              ? `<p class="fb ok">✓ Sounds natural</p>`
+              : `<div class="fb fix"><p>Better: <strong lang="${esc(lang.code)}">${esc(f.corrected)}</strong> <button class="icon sm" data-say="${esc(f.corrected)}" aria-label="Play correction">🔊</button></p>${f.explanation ? `<p class="small">${esc(f.explanation)}</p>` : ""}</div>`
+            : m.pending
+              ? `<p class="fb small muted">Checking…</p>`
+              : ""
+        }
+      </li>`;
+    })
+    .join("");
+  render(`<header class="top">
+      <button class="link" id="quit">✕ Finish</button>
+      <span class="small muted">Conversation</span>
+    </header>
+    <main class="talk">
+      <section class="talk-head">
+        <h2 class="listen-title">${esc(T.s.title)}</h2>
+        <p class="small muted">${esc(T.s.scene)}</p>
+        <p class="small"><strong>Goal:</strong> ${esc(T.s.goal)}</p>
+        <button class="link small" id="hints">${T.showHints ? "Hide phrases" : "Useful phrases"}</button>
+        ${T.showHints ? `<ul class="hints">${(T.s.phrases || []).map((p) => `<li><button class="link" data-fill="${esc(p.es)}" lang="${esc(lang.code)}">${esc(p.es)}</button> <span class="muted small">${esc(p.en)}</span></li>`).join("")}</ul>` : ""}
+      </section>
+      <ol class="chat" aria-live="polite">${bubbles}${T.busy ? `<li class="bubble them typing">…</li>` : ""}</ol>
+      ${T.error ? `<p class="note warn">${esc(T.error)}</p>` : ""}
+      ${T.goal ? `<p class="note good">🎉 Goal complete! Keep chatting or finish when you're ready.</p>` : ""}
+      <form class="composer" id="composer">
+        <input id="talkInput" lang="${esc(lang.code)}" autocomplete="off" autocapitalize="sentences" maxlength="400" placeholder="Escribe en español…" value="${esc(draft)}" ${T.busy ? "disabled" : ""}>
+        ${canRecord() ? `<button type="button" class="icon" id="talkMic" aria-label="Say it">🎤</button>` : ""}
+        <button class="primary" id="send" ${T.busy ? "disabled" : ""}>Send</button>
+      </form>
+      <button class="secondary big" id="endTalk">${T.goal ? "Finish conversation" : "End conversation"}</button>
+    </main>`);
+  const chat = $app.querySelector(".chat");
+  chat.lastElementChild?.scrollIntoView({ block: "nearest" });
+  if (T.speakFirst) {
+    T.speakFirst = false;
+    setTimeout(() => speakEs(T.msgs[0].es), 200);
+  }
+  const input = document.getElementById("talkInput");
+  if (!T.busy && !("ontouchstart" in window)) input.focus();
+  document.getElementById("quit").onclick = () => doneView();
+  document.getElementById("endTalk").onclick = () => finishTalk();
+  document.getElementById("hints").onclick = () => {
+    T.draft = input.value;
+    T.showHints = !T.showHints;
+    talkView();
+  };
+  $app.querySelectorAll("[data-fill]").forEach((b) =>
+    b.addEventListener("click", () => {
+      // Stop at the gap ("Me da tres tacos de…") so the learner fills it in.
+      const fill = b.dataset.fill;
+      input.value = fill.includes("…") ? fill.slice(0, fill.indexOf("…")) : fill;
+      input.focus();
+    }),
+  );
+  $app.querySelectorAll("[data-en]").forEach((b) =>
+    b.addEventListener("click", () => {
+      T.draft = input.value;
+      const m = T.msgs[Number(b.dataset.en)];
+      m.showEn = !m.showEn;
+      talkView();
+    }),
+  );
+  document.getElementById("composer").onsubmit = (e) => {
+    e.preventDefault();
+    sendTalk(input.value);
+  };
+  document.getElementById("talkMic")?.addEventListener("click", (e) => talkMic(e.currentTarget, input));
+}
+
+async function talkMic(btn, input) {
+  if (talkRecording) {
+    const rec = talkRecording;
+    talkRecording = null;
+    btn.classList.remove("live");
+    btn.textContent = "…";
+    const blob = await rec.stop();
+    const res = blob.size ? await transcribe(blob, lang.speechLang) : { text: "" };
+    if (!document.body.contains(btn)) return;
+    btn.textContent = "🎤";
+    if (res.text) input.value = res.text;
+    else if (res.error === "limit") session.talk.error = "Today's speech-checking limit is reached. You can still type.";
+    return;
+  }
+  stopSpeaking();
+  try {
+    btn.classList.add("live");
+    btn.textContent = "⏹";
+    talkRecording = await startRecording({ maxMs: 15000, onAutoStop: () => talkMic(btn, input) });
+  } catch {
+    talkRecording = null;
+    btn.classList.remove("live");
+    btn.textContent = "🎤";
+    session.talk.error = "The microphone is blocked. You can still type.";
+    talkView();
+  }
+}
+
+async function sendTalk(text) {
+  const T = session.talk;
+  text = text.trim();
+  if (!text || T.busy) return;
+  const mine = { role: "user", es: text, pending: true };
+  T.msgs.push(mine);
+  T.busy = true;
+  T.error = null;
+  T.draft = "";
+  T.turns += 1;
+  talkView();
+  const history = T.msgs.slice(1).map((m) => ({ role: m.role, es: m.es }));
+  const res = await sendChat(lang.code, T.s.id, history);
+  if (session?.talk !== T) return; // left the conversation meanwhile
+  T.busy = false;
+  mine.pending = false;
+  if (res.error || !res.reply) {
+    T.msgs.pop();
+    T.turns -= 1;
+    T.draft = text;
+    T.error =
+      res.error === "signin"
+        ? "Your sign-in expired. Reload the page to sign in again."
+        : res.error === "limit"
+          ? "Today's conversation limit is reached. It resets tomorrow."
+          : "Couldn't reach the conversation partner. Try sending again.";
+    if (res.error === "signin") account.status = "signin";
+    return talkView();
+  }
+  mine.feedback = res.feedback || null;
+  if (res.feedback && !res.feedback.ok) T.fixes += 1;
+  T.msgs.push({ role: "assistant", es: res.reply.es, en: res.reply.en });
+  if (res.reply.goalReached) T.goal = true;
+  talkView();
+  speakEs(res.reply.es);
+}
+
+function finishTalk() {
+  const T = session.talk;
+  if (T && T.turns > 0) {
+    const prev = progress.talks[T.s.id] || { count: 0 };
+    progress.talks[T.s.id] = { count: prev.count + 1, completed: prev.completed || T.goal, lastDay: today(), t: Date.now() };
+    save();
+  }
+  nextPhase();
+}
+
 // ---------- done ----------
 
 function doneView() {
   const s = session;
   const listened = s?.listen?.recorded;
   const spoken = s?.speak?.i || 0;
-  const counted = s && (s.graded > 0 || spoken > 0 || listened);
+  const counted = s && (s.graded > 0 || spoken > 0 || listened || s.talk?.turns > 0);
   if (counted) {
     progress.streak = srs.recordSessionDay(progress.streak, today());
     save();
@@ -759,6 +971,7 @@ function doneView() {
              ${s.graded ? `<li>${plural(s.graded, "card")} reviewed${s.learned ? `, ${s.learned} new` : ""}</li>` : ""}
              ${spoken ? `<li>${plural(spoken, "phrase")} spoken aloud${avg !== null ? ` · ${avg}% of words understood` : ""}</li>` : ""}
              ${listened ? `<li>Listened to “${esc(s.listen.p.title)}”${s.listen.p.questions?.length ? ` · ${s.listen.correct} of ${s.listen.p.questions.length} questions right` : ""}</li>` : ""}
+             ${s.talk?.turns ? `<li>Conversation: “${esc(s.talk.s.title)}” · ${plural(s.talk.turns, "message")}${s.talk.fixes ? `, ${plural(s.talk.fixes, "correction")}` : ""}${s.talk.goal ? " · goal complete" : ""}</li>` : ""}
              <li>About ${plural(mins, "minute")}</li>
            </ul>`
         : `<p class="muted">Nothing was practiced, so the streak is unchanged.</p>`
@@ -777,6 +990,7 @@ $app.addEventListener("click", (e) => {
   if (t.dataset.go === "home") homeView();
   else if (t.dataset.go === "packs") packsView();
   else if (t.dataset.go === "settings") settingsView();
+  else if (t.dataset.go === "talks") talksView();
   else if (t.dataset.start) startSession(t.dataset.start);
   else if (t.dataset.say) speakEs(t.dataset.say);
   else if (t.dataset.slow) speakEs(t.dataset.slow, true);
@@ -816,6 +1030,7 @@ async function boot() {
       packs[meta.id] = { ...meta, items: loaded[i].items, byId: new Map(loaded[i].items.map((it) => [it.id, it])) };
     });
     if (lang.listening) passages = (await (await fetch(`data/${lang.listening}`)).json()).passages;
+    if (lang.scenarios) scenarios = (await (await fetch(`data/${lang.scenarios}`)).json()).scenarios;
     progress = load();
     homeView();
     connect();

@@ -9,6 +9,8 @@ A daily Spanish practice app for travel in Mexico and Florida.
   listening dialogues with questions and transcripts, fill-in-the-blank cards,
   sync between phone and computer, and the food-and-lodging and
   shopping-and-money packs.
+- **Phase 3:** conversation practice in eight travel scenarios with a
+  correction on every message, and the health-and-emergencies pack.
 
 ## Using it
 
@@ -16,7 +18,12 @@ A daily Spanish practice app for travel in Mexico and Florida.
   phrases to say aloud, then one listening dialogue.
 - **Short day** (about 8 minutes): up to 5 minutes of cards with 3 new ones,
   then two phrases aloud. It counts toward the streak.
-- **Listening only**: one dialogue at native speed, comprehension questions,
+- **Conversation**: pick a scene (taquería, directions, hotel, market, taxi,
+  pharmacy, lost luggage, a Miami neighbor), then type or say your messages.
+  Each one gets a correction ("Better: …" with a short reason) and the
+  partner replies in simple Spanish with English on tap. Full sessions end
+  with one when you're signed in.
+- **Listening**: one dialogue at native speed, comprehension questions,
   then the transcript with line-by-line audio.
 - Grade each card **Again / Hard / Good / Easy**; the app schedules it to
   return just before you would forget it. Keyboard: space to reveal, 1–4 to grade.
@@ -59,8 +66,17 @@ Speech-to-text uses Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo`,
 about $0.0005 per audio minute). Recordings are capped at about 30 seconds and
 `STT_DAILY_LIMIT` calls per person per day.
 
+Conversations (`/api/chat`) use two jobs, each with a swappable model:
+the partner's reply runs on Workers AI (`CHAT_MODEL`), and corrections run on
+Claude (`CORRECTION_MODEL`, default `claude-opus-5-5` at low effort, with
+Anthropic's server-side fallback on) when the `ANTHROPIC_API_KEY` secret is
+set, otherwise on `CHAT_MODEL` too. A failed Claude call falls back to
+Workers AI. `CHAT_DAILY_LIMIT` caps turns per person per day. Scenarios live
+in `content/<language>/scenarios.json`; the server reads them from the
+bundle, so the browser cannot change a scenario's prompt.
+
 For local development put `DEV_USER=you@example.com` (and optionally
-`STT_MOCK=some text`) in `.dev.vars`; the bypass only works on localhost.
+`STT_MOCK=some text`, `CHAT_MOCK=1`) in `.dev.vars`; the bypass only works on localhost.
 
 ## Development
 

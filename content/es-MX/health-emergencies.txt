@@ -1,0 +1,55 @@
+# Health and emergencies pack — Mexican Spanish
+# Format: Spanish | English | optional note
+
+## Getting help
+¡Ayuda! | Help!
+¡Auxilio! | Help! (urgent)
+Es una emergencia | It's an emergency
+Llame a una ambulancia | Call an ambulance (formal)
+Llame a la policía | Call the police (formal)
+El número de emergencias es el 911 | The emergency number is 911 | 911 works in Mexico and the US
+¿Dónde está el hospital más cercano? | Where is the nearest hospital?
+¿Dónde hay una farmacia? | Where is there a pharmacy?
+¿Hay un médico que hable inglés? | Is there a doctor who speaks English?
+Necesito ver a un doctor | I need to see a doctor
+¿Me puede llevar al hospital? | Can you take me to the hospital?
+
+## Symptoms
+Me siento mal | I feel sick
+Me duele aquí | It hurts here
+Me duele la cabeza | I have a headache
+Me duele el estómago | I have a stomachache
+Me duele la garganta | I have a sore throat
+Tengo fiebre | I have a fever
+Tengo diarrea | I have diarrhea
+Tengo náuseas | I feel nauseous
+Estoy mareado | I'm dizzy | Mareada if you are a woman
+Me corté | I cut myself
+Me caí | I fell
+Me torcí el tobillo | I twisted my ankle
+Me picó algo | Something stung me
+No puedo respirar bien | I can't breathe well
+Me quemé con el sol | I got sunburned
+
+## At the pharmacy or doctor
+Soy alérgico a la penicilina | I'm allergic to penicillin | Alérgica if you are a woman
+Tomo este medicamento | I take this medicine
+Soy diabético | I'm diabetic | Diabética if you are a woman
+¿Necesito receta? | Do I need a prescription?
+¿Cada cuántas horas lo tomo? | How many hours apart do I take it?
+¿Tiene algo para el dolor? | Do you have something for pain?
+¿Tiene algo para la tos? | Do you have something for a cough?
+Necesito protector solar | I need sunscreen
+Necesito repelente de mosquitos | I need mosquito repellent
+¿Cuánto le debo? | How much do I owe you?
+¿Me da un recibo para el seguro? | Can I have a receipt for my insurance?
+
+## Lost and stolen
+Perdí mi pasaporte | I lost my passport
+Me robaron la cartera | My wallet was stolen
+Me robaron el celular | My phone was stolen
+Perdí mis llaves | I lost my keys
+¿Dónde está la embajada de Estados Unidos? | Where is the US embassy?
+Necesito hacer una denuncia | I need to file a police report
+¿Alguien ha visto una mochila negra? | Has anyone seen a black backpack?
+Estoy bien, gracias | I'm okay, thank you

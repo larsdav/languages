@@ -38,6 +38,7 @@ export function mergeProgress(a, b) {
     cards: mergeById(a.cards, b.cards),
     flags: mergeById(a.flags, b.flags),
     listening: mergeById(a.listening, b.listening),
+    talks: mergeById(a.talks, b.talks),
     settings: newer(a.settings, b.settings),
     streak: mergeStreak(a.streak, b.streak),
     daily: mergeDaily(a.daily, b.daily),

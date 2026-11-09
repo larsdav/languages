@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { FILES } from "../dist/assets.js";
 import { mergeProgress } from "../public/js/merge.js";
 import { accessEmail } from "./access.js";
+import { chatTurn, cleanHistory } from "./chat.js";
 
 const STT_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const MAX_AUDIO_BYTES = 1_500_000; // about 30 seconds of compressed speech
@@ -20,9 +21,9 @@ export class ProgressStore extends DurableObject {
     return (await this.ctx.storage.get(`progress:${lang}`)) || null;
   }
 
-  // Counts speech-to-text calls per day so a bug cannot run up a bill.
-  async takeSttCall(day, limit) {
-    const key = `stt:${day}`;
+  // Counts paid calls per kind per day so a bug cannot run up a bill.
+  async takeCall(kind, day, limit) {
+    const key = `${kind}:${day}`;
     const used = (await this.ctx.storage.get(key)) || 0;
     if (used >= limit) return false;
     await this.ctx.storage.put(key, used + 1);
@@ -76,13 +77,36 @@ async function api(request, env, url) {
     if (!audio.length) return json({ error: "no audio" }, 400);
     if (audio.length > MAX_AUDIO_BYTES) return json({ error: "recording too long" }, 413);
     const day = new Date().toISOString().slice(0, 10);
-    if (!(await store.takeSttCall(day, Number(env.STT_DAILY_LIMIT || 400)))) {
+    if (!(await store.takeCall("stt", day, Number(env.STT_DAILY_LIMIT || 400)))) {
       return json({ error: "daily speech limit reached" }, 429);
     }
     if (env.STT_MOCK) return json({ text: env.STT_MOCK });
     const language = (url.searchParams.get("lang") || "es").slice(0, 2);
     const out = await env.AI.run(STT_MODEL, { audio: toBase64(audio), language, task: "transcribe", vad_filter: true });
     return json({ text: (out?.text || "").trim() });
+  }
+
+  if (url.pathname === "/api/chat" && request.method === "POST") {
+    let body;
+    try {
+      body = JSON.parse((await request.text()).slice(0, 50_000));
+    } catch {
+      return json({ error: "bad json" }, 400);
+    }
+    const lang = String(body?.lang || "");
+    if (!LANG_RE.test(lang)) return json({ error: "bad lang" }, 400);
+    const file = FILES[`/data/${lang}/scenarios.json`];
+    const scenario = file && JSON.parse(file.body).scenarios.find((s) => s.id === body.scenarioId);
+    if (!scenario) return json({ error: "unknown scenario" }, 404);
+    const history = cleanHistory(body.messages);
+    if (!history) return json({ error: "bad messages" }, 400);
+    const day = new Date().toISOString().slice(0, 10);
+    if (!(await store.takeCall("chat", day, Number(env.CHAT_DAILY_LIMIT || 150)))) {
+      return json({ error: "daily conversation limit reached" }, 429);
+    }
+    const out = await chatTurn(env, scenario, history);
+    if (!out.reply) return json({ error: "no reply" }, 502);
+    return json(out);
   }
 
   return json({ error: "not found" }, 404);

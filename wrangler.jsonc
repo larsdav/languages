@@ -1,6 +1,7 @@
 {
   // The site's files are bundled into dist/assets.js by scripts/bundle-worker.mjs.
-  // Secrets (set with `wrangler secret put`): ACCESS_EMAILS, comma-separated.
+  // Secrets (set with `wrangler secret put`): ACCESS_EMAILS (comma-separated),
+  // and optionally ANTHROPIC_API_KEY to have Claude write the corrections.
   "name": "languages",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
@@ -11,7 +12,10 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProgressStore"] }],
   "vars": {
     "ACCESS_TEAM_DOMAIN": "therealdavidlarsen.cloudflareaccess.com",
-    "STT_DAILY_LIMIT": "400"
+    "STT_DAILY_LIMIT": "400",
+    "CHAT_DAILY_LIMIT": "150",
+    "CHAT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "CORRECTION_MODEL": "claude-opus-5-5"
   },
   "observability": { "enabled": true }
 }

@@ -62,6 +62,16 @@ export function validateListening(passages) {
   }
 }
 
+export function validateScenarios(scenarios) {
+  const ids = new Set();
+  for (const s of scenarios) {
+    if (!s.id || ids.has(s.id)) throw new Error(`scenarios: missing or duplicate id ${s.id}`);
+    ids.add(s.id);
+    for (const k of ["title", "scene", "partner", "goal"]) if (!s[k]) throw new Error(`scenario ${s.id}: needs ${k}`);
+    if (!s.opener?.es || !s.opener?.en) throw new Error(`scenario ${s.id}: needs an opener with es and en`);
+  }
+}
+
 async function main() {
   const languages = [];
   for (const dir of (await readdir(CONTENT, { withFileTypes: true })).filter((d) => d.isDirectory())) {
@@ -81,6 +91,13 @@ async function main() {
       await writeFile(join(OUT, meta.code, "listening.json"), JSON.stringify({ passages }) + "\n");
       meta.listening = `${meta.code}/listening.json`;
       console.log(`${meta.code}/listening: ${passages.length} passages`);
+    }
+    if (meta.scenarios) {
+      const { scenarios } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.scenarios), "utf8"));
+      validateScenarios(scenarios);
+      await writeFile(join(OUT, meta.code, "scenarios.json"), JSON.stringify({ scenarios }) + "\n");
+      meta.scenarios = `${meta.code}/scenarios.json`;
+      console.log(`${meta.code}/scenarios: ${scenarios.length} scenarios`);
     }
     languages.push({ ...meta, packs });
   }

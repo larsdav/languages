@@ -21,3 +21,22 @@ export function pushProgress(lang, progress) {
     body: JSON.stringify({ progress }),
   });
 }
+
+// One conversation turn: the partner's reply and feedback on the learner's
+// latest message. Returns { reply, feedback } or { error }.
+export async function sendChat(lang, scenarioId, messages) {
+  try {
+    const res = await fetch("api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lang, scenarioId, messages }),
+      redirect: "manual",
+    });
+    if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) return { error: "signin" };
+    if (res.status === 429) return { error: "limit" };
+    if (!res.ok) return { error: "server" };
+    return await res.json();
+  } catch {
+    return { error: navigator.onLine === false ? "offline" : "network" };
+  }
+}

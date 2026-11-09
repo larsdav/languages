@@ -165,3 +165,30 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 4px; border-ra
 .line .hint { margin-top: 2px; font-size: 0.85rem; }
 .line-audio { display: flex; gap: 4px; }
 .icon.sm { width: 36px; height: 36px; min-height: 36px; font-size: 1rem; margin: 0; }
+
+/* Phase 3: conversation */
+.scenarios { list-style: none; padding: 0; display: grid; gap: 10px; }
+.scenario { width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 4px; padding: 14px; }
+.scenario:disabled { opacity: 0.6; cursor: default; }
+.done-tag { color: var(--hit); border-color: var(--hit); margin-left: 6px; }
+.talk { display: flex; flex-direction: column; gap: 12px; }
+.talk-head { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.talk-head p { margin: 4px 0; }
+.hints { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 2px; }
+.hints .link { padding: 4px 0; text-align: left; }
+.chat { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.bubble { max-width: 88%; padding: 10px 14px; border-radius: 18px; }
+.bubble p { margin: 2px 0; }
+.bubble .es { font-size: 1.05rem; }
+.bubble .en { color: var(--muted); font-size: 0.9rem; }
+.bubble.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+.bubble.me { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 6px; }
+.bubble.typing { color: var(--muted); letter-spacing: 3px; }
+.bubble-tools { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+.fb { margin-top: 6px; font-size: 0.9rem; }
+.fb.ok { color: var(--hit); font-weight: 600; }
+.fb.fix { border-top: 1px dashed var(--line); padding-top: 6px; }
+.fb.fix p { margin: 2px 0; }
+.composer { display: flex; gap: 6px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
+.composer input { flex: 1; min-width: 0; font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+#talkMic.live { background: var(--again); color: #fff; }
