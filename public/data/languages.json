@@ -36,8 +36,27 @@
           "defaultEnabled": true,
           "file": "es-MX/getting-around.json",
           "count": 57
+        },
+        {
+          "id": "food-lodging",
+          "title": "Food and lodging",
+          "description": "Ordering, dietary needs, reservations, and checking in.",
+          "kind": "phrases",
+          "defaultEnabled": true,
+          "file": "es-MX/food-lodging.json",
+          "count": 48
+        },
+        {
+          "id": "shopping-money",
+          "title": "Shopping and money",
+          "description": "Prices, bargaining at markets, paying, and tipping.",
+          "kind": "phrases",
+          "defaultEnabled": true,
+          "file": "es-MX/shopping-money.json",
+          "count": 41
         }
-      ]
+      ],
+      "listening": "es-MX/listening.json"
     }
   ]
 }

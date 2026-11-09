@@ -1,42 +1,53 @@
 import * as srs from "./srs.js";
-import { speak, stopSpeaking, spanishVoices, speechSupported } from "./speech.js";
+import { clozeWord } from "./cloze.js";
+import { compareSpeech, verdict } from "./compare.js";
+import { mergeProgress } from "./merge.js";
+import { canRecord, startRecording, transcribe } from "./recorder.js";
+import { speak, speakDialogue, stopSpeaking, spanishVoices, speechSupported } from "./speech.js";
+import { whoAmI, pushProgress } from "./sync.js";
 
 const APP_NAME = "Spanish Practice"; // working name until one is chosen
 const STORE_KEY = "lp:v1";
-const SHORT_DAY = { maxCards: 20, maxMinutes: 6, maxNew: 3, repeats: 3 };
-const FULL_DAY = { maxCards: 250, maxMinutes: 25, repeats: 6 };
+const SHORT_DAY = { phases: ["cards", "speak"], maxCards: 20, maxMinutes: 5, maxNew: 3, repeats: 2 };
+const FULL_DAY = { phases: ["cards", "speak", "listen"], maxCards: 250, maxMinutes: 10, repeats: 5 };
 
 const $app = document.getElementById("app");
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---------- state ----------
 
 let lang = null; // language metadata
 let packs = {}; // id -> { ...meta, items, byId }
+let passages = []; // listening dialogues
 let progress = null;
 let session = null;
+// Sign-in and sync. status: checking | on | signin | offline | error
+const account = { status: "checking", email: null, lastSync: null };
 
 function defaultProgress() {
   return {
-    version: 1,
+    version: 2,
     cards: {},
     streak: { count: 0, lastDay: null, best: 0 },
     daily: { day: null, newCount: 0, reviewed: 0 },
     history: {},
     flags: {},
-    settings: { newPerDay: 12, autoPlay: true, rate: 0.9, voiceURI: null, enabledPacks: {} },
+    listening: {},
+    settings: { newPerDay: 12, autoPlay: true, rate: 0.9, voiceURI: null, enabledPacks: {}, t: 0 },
   };
+}
+
+function normalizeProgress(p) {
+  const d = defaultProgress();
+  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, flags: p.flags || {} };
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(`${STORE_KEY}:${lang.code}`);
-    if (raw) {
-      const p = JSON.parse(raw);
-      const d = defaultProgress();
-      return { ...d, ...p, settings: { ...d.settings, ...p.settings } };
-    }
+    if (raw) return normalizeProgress(JSON.parse(raw));
   } catch (e) {
     console.warn("Could not read saved progress", e);
   }
@@ -49,11 +60,79 @@ function save() {
   } catch (e) {
     console.warn("Could not save progress", e);
   }
+  scheduleSync();
 }
 
-function today() {
-  return srs.dayNumber();
+function touchSettings() {
+  progress.settings.t = Date.now();
+  save();
 }
+
+// ---------- sync ----------
+
+let syncTimer = null;
+let syncing = null;
+
+function scheduleSync(delay = 4000) {
+  if (account.status !== "on") return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, delay);
+}
+
+async function syncNow() {
+  if (account.status !== "on" && account.status !== "offline") return;
+  if (syncing) return syncing;
+  clearTimeout(syncTimer);
+  syncing = (async () => {
+    const res = await pushProgress(lang.code, progress);
+    if (res.progress) {
+      // Merge again locally in case something changed during the request.
+      progress = normalizeProgress(mergeProgress(progress, res.progress));
+      try {
+        localStorage.setItem(`${STORE_KEY}:${lang.code}`, JSON.stringify(progress));
+      } catch {}
+      account.status = "on";
+      account.lastSync = Date.now();
+    } else {
+      account.status = res.error === "signin" ? "signin" : res.error === "offline" ? "offline" : "error";
+    }
+    syncing = null;
+  })();
+  return syncing;
+}
+
+async function connect() {
+  const me = await whoAmI();
+  if (me.email) {
+    account.email = me.email;
+    account.status = "on";
+    await syncNow();
+  } else {
+    account.status = me.error === "signin" ? "signin" : me.error === "offline" ? "offline" : "error";
+  }
+  if (!session && document.querySelector(".home")) homeView();
+}
+
+function syncLine() {
+  switch (account.status) {
+    case "on":
+      return `Synced${account.lastSync ? ` ${new Date(account.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""} as ${esc(account.email)}`;
+    case "checking":
+      return "Checking sign-in…";
+    case "offline":
+      return "Offline. Progress will sync when you're back online.";
+    case "signin":
+      return "Not signed in, so progress stays on this device and speech checking is off.";
+    default:
+      return "Sync is unavailable right now. Progress is saved on this device.";
+  }
+}
+
+const sttAvailable = () => canRecord() && account.status === "on";
+
+// ---------- helpers ----------
+
+const today = () => srs.dayNumber();
 
 function daily() {
   const t = today();
@@ -71,30 +150,101 @@ function itemFor(key) {
   const [packId, rest] = key.split("/");
   const [itemId, dir] = rest.split(":");
   const pack = packs[packId];
-  return { pack, item: pack.byId.get(itemId), dir };
+  return { pack, item: pack?.byId.get(itemId), dir };
 }
 
 function counts() {
   const { due, fresh } = srs.collect(enabledPacks(), progress.cards, today());
   const newLeft = Math.max(0, progress.settings.newPerDay - daily().newCount);
-  return { due: due.length, newToday: Math.min(newLeft, fresh.length), fresh: fresh.length };
+  return { due: due.length, newToday: Math.min(newLeft, fresh.length) };
 }
+
+const activeFlags = () => Object.entries(progress.flags).filter(([, f]) => !f.deleted);
+const langs = () => [lang.speechLang, ...lang.speechFallbacks];
 
 function speakEs(text, slow = false) {
   const rate = progress.settings.rate * (slow ? 0.7 : 1);
-  speak(text, { langs: [lang.speechLang, ...lang.speechFallbacks], voiceURI: progress.settings.voiceURI, rate });
+  return speak(text, { langs: langs(), voiceURI: progress.settings.voiceURI, rate });
 }
-
-// ---------- views ----------
-
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function audioButtons(es) {
   return `<div class="row center"><button class="icon" data-say="${esc(es)}" aria-label="Play Spanish">🔊</button><button class="icon" data-slow="${esc(es)}" aria-label="Play slowly">🐢</button></div>`;
 }
 
+// ---------- speech check (shared by reverse cards and the speaking round) ----------
+
+let recording = null;
+
+function micBlock(id) {
+  if (!canRecord()) return "";
+  if (account.status !== "on") {
+    return `<p class="small muted center">Speech checking turns on once sign-in is set up.</p>`;
+  }
+  return `<div class="mic" id="${id}">
+    <button class="mic-btn" data-mic="${id}"><span aria-hidden="true">🎤</span> Say it</button>
+    <div class="heard" aria-live="polite"></div>
+  </div>`;
+}
+
+function resetRecording() {
+  if (recording) recording.stop().catch(() => {});
+  recording = null;
+}
+
+async function toggleMic(id, target) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const btn = box.querySelector(".mic-btn");
+  const out = box.querySelector(".heard");
+  if (recording) {
+    const rec = recording;
+    recording = null;
+    btn.disabled = true;
+    btn.classList.remove("live");
+    btn.innerHTML = "Checking…";
+    const blob = await rec.stop();
+    const res = blob.size ? await transcribe(blob, lang.speechLang) : { text: "" };
+    if (!document.body.contains(btn)) return;
+    btn.disabled = false;
+    btn.innerHTML = `<span aria-hidden="true">🎤</span> Try again`;
+    if (res.error) {
+      out.innerHTML = `<p class="small warn">${
+        res.error === "signin"
+          ? "Your sign-in expired. Reload the page to sign in again."
+          : res.error === "limit"
+            ? "Today's speech-checking limit is reached. It resets tomorrow."
+            : "Couldn't check that recording. Try again."
+      }</p>`;
+      if (res.error === "signin") account.status = "signin";
+      return;
+    }
+    const { words, score } = compareSpeech(target, res.text || "");
+    const v = verdict(score);
+    out.innerHTML = `<p class="heard-text">Heard: <em lang="${esc(lang.code)}">${esc(res.text || "(nothing)")}</em></p>
+      <p class="match" lang="${esc(lang.code)}">${words.map((w) => `<span class="${w.ok ? "hit" : "miss"}">${esc(w.word)}</span>`).join(" ")}</p>
+      <p class="verdict ${v.tone}">${esc(v.label)}</p>`;
+    if (session?.speakScores) session.speakScores.push(score);
+    return;
+  }
+  stopSpeaking();
+  try {
+    btn.classList.add("live");
+    btn.innerHTML = `<span aria-hidden="true">⏹</span> Stop`;
+    out.innerHTML = `<p class="small muted">Listening… tap Stop when you're done.</p>`;
+    recording = await startRecording({ maxMs: 10000, onAutoStop: () => toggleMic(id, target) });
+  } catch {
+    recording = null;
+    btn.classList.remove("live");
+    btn.innerHTML = `<span aria-hidden="true">🎤</span> Say it`;
+    out.innerHTML = `<p class="small warn">The microphone is blocked. Allow it in your browser settings to use speech checking.</p>`;
+  }
+}
+
+// ---------- views ----------
+
 function render(html) {
   stopSpeaking();
+  resetRecording();
   $app.innerHTML = html;
   window.scrollTo(0, 0);
 }
@@ -120,14 +270,16 @@ function homeView() {
     </section>
     ${doneToday ? `<p class="note good">Today's practice is done. Extra sessions still help.</p>` : ""}
     <div class="actions">
-      <button class="primary big" data-start="full">Start session<small>20 to 30 minutes</small></button>
-      <button class="secondary big" data-start="short">Short day<small>About 8 minutes, keeps the streak</small></button>
+      <button class="primary big" data-start="full">Start session<small>Flashcards, speaking and listening · 20 to 30 minutes</small></button>
+      <button class="secondary big" data-start="short">Short day<small>Flashcards and two phrases aloud · about 8 minutes</small></button>
     </div>
     <nav class="menu">
+      <button class="link" data-start="listen">Listening only</button>
       <button class="link" data-go="packs">Word packs</button>
       <button class="link" data-go="settings">Settings</button>
     </nav>
     <p class="muted small">${plural(seen, "card")} studied · best streak ${plural(progress.streak.best || 0, "day")}</p>
+    <p class="muted small sync ${account.status}">${syncLine()}</p>
     ${speechSupported() ? "" : `<p class="note warn">This browser cannot speak. Try Safari or Chrome to hear the audio.</p>`}
   </main>`);
 }
@@ -153,20 +305,20 @@ function packsView() {
   render(`${header(true)}
   <main>
     <h1>Word packs</h1>
-    <p class="muted">New cards are drawn from the switched-on packs in turn. More packs (food and lodging, shopping, health) arrive in later phases.</p>
+    <p class="muted">New cards are drawn from the switched-on packs in turn. Phrases you know well also come back as fill-in-the-blank cards.</p>
     <ul class="packs">${rows}</ul>
   </main>`);
   $app.querySelectorAll("[data-pack]").forEach((el) =>
     el.addEventListener("change", () => {
       progress.settings.enabledPacks[el.dataset.pack] = el.checked;
-      save();
+      touchSettings();
     }),
   );
 }
 
 async function settingsView() {
   const s = progress.settings;
-  const flagged = Object.entries(progress.flags);
+  const flagged = activeFlags();
   render(`${header(true)}
   <main class="settings">
     <h1>Settings</h1>
@@ -178,6 +330,10 @@ async function settingsView() {
     <button class="secondary" id="testVoice">Test voice</button>
     <label class="toggle"><input type="checkbox" id="autoPlay" ${s.autoPlay ? "checked" : ""}><span>Play Spanish audio automatically</span></label>
 
+    <h2>Sync between devices</h2>
+    <p class="small sync ${account.status}">${syncLine()}</p>
+    ${account.status === "on" ? `<button class="secondary" id="syncNow">Sync now</button>` : ""}
+
     <h2>Flagged phrases (${flagged.length})</h2>
     ${
       flagged.length
@@ -186,17 +342,17 @@ async function settingsView() {
         : `<p class="muted">Tap “Flag” on any card you doubt and it will be listed here for checking.</p>`
     }
 
-    <h2>Your progress</h2>
-    <p class="muted small">Progress is saved in this browser. Sync between phone and computer comes in Phase 2; until then you can move it with a file.</p>
+    <h2>Backup</h2>
+    <p class="muted small">Download your progress as a file, or load one.</p>
     <div class="row">
       <button class="secondary" id="export">Download progress</button>
       <label class="secondary filebtn">Load progress<input type="file" id="import" accept="application/json"></label>
     </div>
-    <button class="danger" id="reset">Reset all progress</button>
+    <button class="danger" id="reset">Reset progress on this device</button>
   </main>`);
 
   const voiceSel = document.getElementById("voice");
-  const voices = await spanishVoices([lang.speechLang, ...lang.speechFallbacks]);
+  const voices = await spanishVoices(langs());
   voiceSel.insertAdjacentHTML(
     "beforeend",
     voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join(""),
@@ -204,18 +360,23 @@ async function settingsView() {
   if (!voices.length) voiceSel.insertAdjacentHTML("afterend", `<span class="small warn">No Spanish voice found on this device.</span>`);
 
   const bind = (id, ev, fn) => document.getElementById(id)?.addEventListener(ev, fn);
-  bind("newPerDay", "change", (e) => ((s.newPerDay = Number(e.target.value)), save()));
-  bind("voice", "change", (e) => ((s.voiceURI = e.target.value || null), save()));
+  bind("newPerDay", "change", (e) => ((s.newPerDay = Number(e.target.value)), touchSettings()));
+  bind("voice", "change", (e) => ((s.voiceURI = e.target.value || null), touchSettings()));
   bind("rate", "input", (e) => {
     s.rate = Number(e.target.value);
     document.getElementById("rateVal").textContent = s.rate.toFixed(2);
-    save();
+    touchSettings();
   });
   bind("testVoice", "click", () => speakEs("Hola, ¿cómo estás? Vamos a practicar español."));
-  bind("autoPlay", "change", (e) => ((s.autoPlay = e.target.checked), save()));
+  bind("autoPlay", "change", (e) => ((s.autoPlay = e.target.checked), touchSettings()));
+  bind("syncNow", "click", async (e) => {
+    e.target.textContent = "Syncing…";
+    await syncNow();
+    settingsView();
+  });
   $app.querySelectorAll("[data-unflag]").forEach((b) =>
     b.addEventListener("click", () => {
-      delete progress.flags[b.dataset.unflag];
+      progress.flags[b.dataset.unflag] = { ...progress.flags[b.dataset.unflag], deleted: true, t: Date.now() };
       save();
       settingsView();
     }),
@@ -244,8 +405,8 @@ async function settingsView() {
     try {
       const data = JSON.parse(await file.text());
       if (data.lang !== lang.code || !data.progress?.cards) throw new Error("not a progress file for this language");
-      if (!confirm("Replace the progress in this browser with the file?")) return;
-      progress = { ...defaultProgress(), ...data.progress };
+      if (!confirm("Combine the file with the progress here? Newer reviews win for each card.")) return;
+      progress = normalizeProgress(mergeProgress(progress, normalizeProgress(data.progress)));
       save();
       homeView();
     } catch (err) {
@@ -253,9 +414,18 @@ async function settingsView() {
     }
   });
   bind("reset", "click", () => {
-    if (confirm("Delete all progress, streak and flags in this browser? This cannot be undone.")) {
+    const synced = account.status === "on";
+    if (
+      confirm(
+        synced
+          ? "Clear progress on this device? Your synced copy stays on the server and comes back at the next sync."
+          : "Delete all progress, streak and flags in this browser? This cannot be undone.",
+      )
+    ) {
       progress = defaultProgress();
-      save();
+      try {
+        localStorage.removeItem(`${STORE_KEY}:${lang.code}`);
+      } catch {}
       homeView();
     }
   });
@@ -264,6 +434,10 @@ async function settingsView() {
 // ---------- session ----------
 
 function startSession(mode) {
+  if (mode === "listen") {
+    session = { mode, cfg: { phases: ["listen"] }, phase: 0, started: Date.now(), graded: 0, learned: 0, speakScores: [] };
+    return nextPhase(true);
+  }
   const cfg = mode === "short" ? SHORT_DAY : FULL_DAY;
   const t = today();
   const { due, fresh } = srs.collect(enabledPacks(), progress.cards, t);
@@ -274,46 +448,83 @@ function startSession(mode) {
   // Spread new cards through the reviews.
   const queue = [...reviews];
   fresh_.forEach((k, i) => queue.splice(Math.min(queue.length, Math.round(((i + 1) * queue.length) / (fresh_.length + 1)) + i), 0, k));
-  session = { mode, cfg, queue, newKeys: new Set(fresh_), started: Date.now(), graded: 0, again: 0, learned: 0, revealed: false };
-  if (!queue.length) return repeatView();
-  cardView();
+  session = {
+    mode,
+    cfg,
+    phase: 0,
+    queue,
+    newKeys: new Set(fresh_),
+    started: Date.now(),
+    cardsStarted: Date.now(),
+    graded: 0,
+    learned: 0,
+    revealed: false,
+    speakScores: [],
+  };
+  nextPhase(true);
+}
+
+function nextPhase(first = false) {
+  if (!first) session.phase += 1;
+  const phase = session.cfg.phases[session.phase];
+  if (!phase) return doneView();
+  if (phase === "cards") return cardView();
+  if (phase === "speak") return speakView();
+  if (phase === "listen") return listenView();
 }
 
 function timeUp() {
-  return Date.now() - session.started > session.cfg.maxMinutes * 60000;
+  return Date.now() - session.cardsStarted > session.cfg.maxMinutes * 60000;
+}
+
+function cardFaces(item, dir) {
+  if (dir === "f") return { front: esc(item.es), frontLang: lang.code, back: esc(item.en), backLang: "en" };
+  if (dir === "r") return { front: esc(item.en), frontLang: "en", back: esc(item.es), backLang: lang.code };
+  const c = clozeWord(item.es);
+  return {
+    front: `${esc(c.before)}<span class="blank" aria-label="blank">＿＿＿</span>${esc(c.after)}`,
+    frontLang: lang.code,
+    sub: esc(item.en),
+    back: `${esc(c.before)}<mark>${esc(c.word)}</mark>${esc(c.after)}`,
+    backLang: lang.code,
+  };
 }
 
 function cardView() {
-  if (!session.queue.length || (session.graded > 0 && timeUp() && !session.revealed)) return repeatView();
+  if (!session.queue.length || (session.graded > 0 && timeUp() && !session.revealed)) return nextPhase();
   const key = session.queue[0];
   const { pack, item, dir } = itemFor(key);
-  if (!item) {
-    // The item was removed from its pack; drop the orphaned card.
+  if (!item || (dir === "c" && !clozeWord(item.es))) {
+    // The item was removed or changed; drop the orphaned card.
     session.queue.shift();
     return cardView();
   }
   const card = progress.cards[key] || srs.newCard();
   const isNew = !progress.cards[key];
-  const front = dir === "f" ? item.es : item.en;
-  const back = dir === "f" ? item.en : item.es;
-  const flagged = !!progress.flags[`${pack.id}/${item.id}`];
+  const f = cardFaces(item, dir);
+  const flagKey = `${pack.id}/${item.id}`;
+  const flagged = progress.flags[flagKey] && !progress.flags[flagKey].deleted;
   const intervals = srs.previewIntervals(card, today());
   const labels = ["Again", "Hard", "Good", "Easy"];
   const r = session.revealed;
+  const kindTag = dir === "r" ? "Say it in Spanish" : dir === "c" ? "Fill in the blank" : "";
+  const spanishOnFront = dir === "f";
 
   render(`<header class="top">
       <button class="link" id="quit">✕ Finish</button>
       <span class="small muted">${session.queue.length} left${session.mode === "short" ? " · short day" : ""}</span>
     </header>
     <main class="card-wrap">
-      <article class="card ${dir === "r" ? "reverse" : ""}" aria-live="polite">
-        <div class="tags">${isNew ? `<span class="tag new">New</span>` : ""}<span class="tag">${esc(pack.title)}</span>${dir === "r" ? `<span class="tag">Say it in Spanish</span>` : ""}</div>
-        <p class="prompt" lang="${dir === "f" ? esc(lang.code) : "en"}">${esc(front)}</p>
-        ${dir === "f" ? audioButtons(item.es) : ""}
+      <article class="card" aria-live="polite">
+        <div class="tags">${isNew ? `<span class="tag new">New</span>` : ""}<span class="tag">${esc(pack.title)}</span>${kindTag ? `<span class="tag">${kindTag}</span>` : ""}</div>
+        <p class="prompt" lang="${f.frontLang}">${f.front}</p>
+        ${f.sub ? `<p class="answer small" lang="en">${f.sub}</p>` : ""}
+        ${spanishOnFront ? audioButtons(item.es) : ""}
+        ${!r && dir !== "f" ? micBlock("cardMic") : ""}
         ${
           r
-            ? `<hr><p class="answer" lang="${dir === "r" ? esc(lang.code) : "en"}">${esc(back)}</p>
-               ${dir === "r" ? audioButtons(item.es) : ""}
+            ? `<hr><p class="answer" lang="${f.backLang}">${f.back}</p>
+               ${spanishOnFront ? "" : audioButtons(item.es)}
                ${item.note ? `<p class="hint">${esc(item.note)}</p>` : ""}
                <button class="link flag ${flagged ? "on" : ""}" id="flag">${flagged ? "⚑ Flagged for review" : "⚐ Flag this card"}</button>`
             : ""
@@ -329,17 +540,18 @@ function cardView() {
       }
     </main>`);
 
-  if (progress.settings.autoPlay && (dir === "f" ? !r : r)) setTimeout(() => speakEs(item.es), 150);
+  if (progress.settings.autoPlay && (spanishOnFront ? !r : r)) setTimeout(() => speakEs(item.es), 150);
 
   document.getElementById("quit").onclick = () => doneView();
   document.getElementById("reveal")?.addEventListener("click", () => {
     session.revealed = true;
     cardView();
   });
+  $app.querySelector("[data-mic]")?.addEventListener("click", () => toggleMic("cardMic", item.es));
   document.getElementById("flag")?.addEventListener("click", () => {
-    const fk = `${pack.id}/${item.id}`;
-    if (progress.flags[fk]) delete progress.flags[fk];
-    else progress.flags[fk] = { es: item.es, en: item.en, at: new Date().toISOString().slice(0, 10) };
+    progress.flags[flagKey] = flagged
+      ? { ...progress.flags[flagKey], deleted: true, t: Date.now() }
+      : { es: item.es, en: item.en, at: new Date().toISOString().slice(0, 10), t: Date.now() };
     save();
     cardView();
   });
@@ -349,7 +561,7 @@ function cardView() {
 function grade(g) {
   const key = session.queue.shift();
   const before = progress.cards[key];
-  const after = srs.schedule(before || srs.newCard(), g, today());
+  const after = { ...srs.schedule(before || srs.newCard(), g, today()), t: Date.now() };
   progress.cards[key] = after;
   const d = daily();
   if (!before) d.newCount += 1;
@@ -357,7 +569,6 @@ function grade(g) {
   progress.history[today()] = (progress.history[today()] || 0) + 1;
   session.graded += 1;
   if (g === srs.AGAIN) {
-    session.again += 1;
     session.queue.splice(Math.min(3, session.queue.length), 0, key);
   } else if (session.newKeys.has(key)) {
     session.learned += 1;
@@ -367,58 +578,177 @@ function grade(g) {
   cardView();
 }
 
-// Listen and repeat: the Phase 1 speaking exercise. Phase 2 adds
-// speech-to-text so the app can show what it heard.
-function repeatPool() {
+// ---------- speaking round ----------
+
+function speakPool(n) {
   const phrasePacks = enabledPacks().filter((p) => p.kind === "phrases");
   const started = [];
   const unstarted = [];
   for (const p of phrasePacks) {
     for (const it of p.items) (progress.cards[srs.cardKey(p.id, it.id, "f")] ? started : unstarted).push(it);
   }
-  const shuffled = started.sort(() => Math.random() - 0.5);
-  return [...shuffled, ...unstarted].slice(0, session.cfg.repeats);
+  return [...started.sort(() => Math.random() - 0.5), ...unstarted].slice(0, n);
 }
 
-function repeatView() {
-  if (!session.repeat) session.repeat = { items: repeatPool(), i: 0 };
-  const { items, i } = session.repeat;
-  if (i >= items.length) return doneView();
+function speakView() {
+  if (!session.speak) session.speak = { items: speakPool(session.cfg.repeats), i: 0 };
+  const { items, i } = session.speak;
+  if (i >= items.length) return nextPhase();
   const it = items[i];
+  const stt = sttAvailable();
   render(`<header class="top">
       <button class="link" id="quit">✕ Finish</button>
       <span class="small muted">Speaking ${i + 1} of ${items.length}</span>
     </header>
     <main class="card-wrap">
       <article class="card speak">
-        <div class="tags"><span class="tag">Listen and repeat</span></div>
+        <div class="tags"><span class="tag">Speaking</span></div>
         <p class="prompt" lang="${esc(lang.code)}">${esc(it.es)}</p>
         <p class="answer small">${esc(it.en)}</p>
         <div class="row center">
           <button class="secondary" data-say="${esc(it.es)}">🔊 Listen</button>
           <button class="secondary" data-slow="${esc(it.es)}">🐢 Slowly</button>
         </div>
-        <p class="hint">Listen, then say it out loud two or three times, matching the rhythm. ${it.note ? esc(it.note) : ""}</p>
+        ${micBlock("speakMic")}
+        <p class="hint">${stt ? "Listen, then tap Say it and read the phrase aloud. Words the app heard turn green." : "Listen, then say it out loud two or three times, matching the rhythm."} ${it.note ? esc(it.note) : ""}</p>
       </article>
-      <button class="primary big" id="next">I said it</button>
+      <button class="primary big" id="next">${stt ? "Next" : "I said it"}</button>
     </main>`);
   setTimeout(() => speakEs(it.es), 200);
+  $app.querySelector("[data-mic]")?.addEventListener("click", () => toggleMic("speakMic", it.es));
   document.getElementById("quit").onclick = () => doneView();
   document.getElementById("next").onclick = () => {
-    session.repeat.i += 1;
-    repeatView();
+    session.speak.i += 1;
+    speakView();
   };
 }
 
+// ---------- listening round ----------
+
+function pickPassage() {
+  const heard = progress.listening;
+  return [...passages].sort((a, b) => (heard[a.id]?.t || 0) - (heard[b.id]?.t || 0))[0];
+}
+
+function playPassage(p) {
+  return speakDialogue(p.lines, { langs: langs(), voiceURI: progress.settings.voiceURI, rate: 1 });
+}
+
+function listenView() {
+  if (!passages.length) return nextPhase();
+  if (!session.listen) session.listen = { p: pickPassage(), stage: "listen", qi: 0, correct: 0, picked: null, plays: 0 };
+  const L = session.listen;
+  const p = L.p;
+  const top = `<header class="top">
+      <button class="link" id="quit">✕ Finish</button>
+      <span class="small muted">Listening</span>
+    </header>`;
+
+  if (L.stage === "listen") {
+    render(`${top}
+    <main class="card-wrap">
+      <article class="card listen">
+        <div class="tags"><span class="tag">Listening</span></div>
+        <h2 class="listen-title">${esc(p.title)}</h2>
+        <p class="hint">${esc(p.scene)}</p>
+        <button class="primary play" id="play">▶ Play at native speed</button>
+        <p class="small muted">${L.plays ? `Played ${plural(L.plays, "time")}. Play again as often as you like.` : "Listen without reading. The transcript comes after the questions."}</p>
+      </article>
+      <button class="secondary big" id="toQuiz">${p.questions?.length ? "Answer the questions" : "Show the transcript"}</button>
+    </main>`);
+    document.getElementById("play").onclick = () => {
+      L.plays += 1;
+      const btn = document.getElementById("play");
+      btn.textContent = "Playing…";
+      playPassage(p).then(() => {
+        if (session?.listen === L && L.stage === "listen") listenView();
+      });
+    };
+    document.getElementById("toQuiz").onclick = () => {
+      L.stage = p.questions?.length ? "quiz" : "transcript";
+      listenView();
+    };
+  } else if (L.stage === "quiz") {
+    const q = p.questions[L.qi];
+    const answered = L.picked !== null;
+    render(`${top}
+    <main class="card-wrap">
+      <article class="card quiz">
+        <div class="tags"><span class="tag">Question ${L.qi + 1} of ${p.questions.length}</span></div>
+        <p class="question">${esc(q.q)}</p>
+        <div class="options">${q.options
+          .map((o, k) => {
+            const cls = answered ? (k === q.answer ? "right" : k === L.picked ? "wrong" : "") : "";
+            return `<button class="option ${cls}" data-opt="${k}" ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+          })
+          .join("")}</div>
+        ${answered ? `<p class="verdict ${L.picked === q.answer ? "good" : "low"}">${L.picked === q.answer ? "¡Correcto!" : "Not quite."}</p>` : ""}
+        <button class="link" id="replay">▶ Play the dialogue again</button>
+      </article>
+      ${answered ? `<button class="primary big" id="nextQ">${L.qi + 1 < p.questions.length ? "Next question" : "Show the transcript"}</button>` : ""}
+    </main>`);
+    $app.querySelectorAll("[data-opt]").forEach((b) =>
+      b.addEventListener("click", () => {
+        L.picked = Number(b.dataset.opt);
+        if (L.picked === q.answer) L.correct += 1;
+        listenView();
+      }),
+    );
+    document.getElementById("replay").onclick = () => playPassage(p);
+    document.getElementById("nextQ")?.addEventListener("click", () => {
+      L.qi += 1;
+      L.picked = null;
+      if (L.qi >= p.questions.length) L.stage = "transcript";
+      listenView();
+    });
+  } else {
+    const prev = progress.listening[p.id] || { count: 0 };
+    if (!L.recorded) {
+      progress.listening[p.id] = { count: prev.count + 1, lastDay: today(), correct: L.correct, total: p.questions?.length || 0, t: Date.now() };
+      L.recorded = true;
+      save();
+    }
+    render(`${top}
+    <main class="card-wrap">
+      <article class="card transcript">
+        <div class="tags"><span class="tag">Transcript</span>${p.questions?.length ? `<span class="tag">${L.correct} of ${p.questions.length} right</span>` : ""}</div>
+        <h2 class="listen-title">${esc(p.title)}</h2>
+        <ol class="lines">${p.lines
+          .map(
+            (l, k) => `<li class="line ${l.who === "B" ? "b" : "a"}">
+              <span class="who">${l.who === "A" ? "You" : "Them"}</span>
+              <div><p class="es" lang="${esc(lang.code)}">${esc(l.es)}</p><p class="en">${esc(l.en)}</p>${l.note ? `<p class="hint">${esc(l.note)}</p>` : ""}</div>
+              <span class="line-audio"><button class="icon sm" data-line="${k}" aria-label="Play line">🔊</button><button class="icon sm" data-line-slow="${k}" aria-label="Play line slowly">🐢</button></span>
+            </li>`,
+          )
+          .join("")}</ol>
+        <button class="secondary" id="replayAll">▶ Play it all again</button>
+      </article>
+      <button class="primary big" id="doneListen">Done</button>
+    </main>`);
+    $app.querySelectorAll("[data-line]").forEach((b) => b.addEventListener("click", () => speakEs(p.lines[b.dataset.line].es)));
+    $app.querySelectorAll("[data-line-slow]").forEach((b) => b.addEventListener("click", () => speakEs(p.lines[b.dataset.lineSlow].es, true)));
+    document.getElementById("replayAll").onclick = () => playPassage(p);
+    document.getElementById("doneListen").onclick = () => nextPhase();
+  }
+  document.getElementById("quit").onclick = () => doneView();
+}
+
+// ---------- done ----------
+
 function doneView() {
   const s = session;
-  const counted = s && (s.graded > 0 || (s.repeat && s.repeat.i > 0));
+  const listened = s?.listen?.recorded;
+  const spoken = s?.speak?.i || 0;
+  const counted = s && (s.graded > 0 || spoken > 0 || listened);
   if (counted) {
     progress.streak = srs.recordSessionDay(progress.streak, today());
     save();
+    syncNow();
   }
   const c = counts();
   const mins = s ? Math.max(1, Math.round((Date.now() - s.started) / 60000)) : 0;
+  const avg = s?.speakScores?.length ? Math.round((s.speakScores.reduce((a, b) => a + b, 0) / s.speakScores.length) * 100) : null;
   render(`${header(true)}
   <main class="done">
     <h1>${counted ? "¡Muy bien!" : "Session ended"}</h1>
@@ -426,9 +756,10 @@ function doneView() {
       counted
         ? `<p class="big-streak"><span class="num">${srs.currentStreak(progress.streak, today())}</span> day streak</p>
            <ul class="summary">
-             <li>${plural(s.graded, "card")} reviewed${s.learned ? `, ${s.learned} new` : ""}</li>
-             ${s.repeat ? `<li>${plural(s.repeat.i, "phrase")} spoken aloud</li>` : ""}
-             <li>About ${mins} minute${mins === 1 ? "" : "s"}</li>
+             ${s.graded ? `<li>${plural(s.graded, "card")} reviewed${s.learned ? `, ${s.learned} new` : ""}</li>` : ""}
+             ${spoken ? `<li>${plural(spoken, "phrase")} spoken aloud${avg !== null ? ` · ${avg}% of words understood` : ""}</li>` : ""}
+             ${listened ? `<li>Listened to “${esc(s.listen.p.title)}”${s.listen.p.questions?.length ? ` · ${s.listen.correct} of ${s.listen.p.questions.length} questions right` : ""}</li>` : ""}
+             <li>About ${plural(mins, "minute")}</li>
            </ul>`
         : `<p class="muted">Nothing was practiced, so the streak is unchanged.</p>`
     }
@@ -453,8 +784,12 @@ $app.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (!session || e.target.matches("input, select, textarea")) return;
-  if (session.repeat) {
-    if (e.key === " " || e.key === "Enter") document.getElementById("next")?.click();
+  const phase = session.cfg.phases[session.phase];
+  if (phase !== "cards") {
+    if ((e.key === " " || e.key === "Enter") && document.getElementById("next")) {
+      e.preventDefault();
+      document.getElementById("next").click();
+    }
     return;
   }
   if (!session.revealed && (e.key === " " || e.key === "Enter")) {
@@ -464,6 +799,11 @@ document.addEventListener("keydown", (e) => {
     grade(Number(e.key) - 1);
   }
 });
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") syncNow();
+});
+window.addEventListener("online", () => account.status === "offline" && syncNow());
 
 // ---------- boot ----------
 
@@ -475,8 +815,10 @@ async function boot() {
     lang.packs.forEach((meta, i) => {
       packs[meta.id] = { ...meta, items: loaded[i].items, byId: new Map(loaded[i].items.map((it) => [it.id, it])) };
     });
+    if (lang.listening) passages = (await (await fetch(`data/${lang.listening}`)).json()).passages;
     progress = load();
     homeView();
+    connect();
   } catch (err) {
     $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" onclick="location.reload()">Try again</button></main>`;
   }

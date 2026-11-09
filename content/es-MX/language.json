@@ -2,7 +2,11 @@
   "code": "es-MX",
   "name": "Spanish (Mexico)",
   "speechLang": "es-MX",
-  "speechFallbacks": ["es-US", "es-419", "es"],
+  "speechFallbacks": [
+    "es-US",
+    "es-419",
+    "es"
+  ],
   "packs": [
     {
       "id": "essentials",
@@ -24,6 +28,21 @@
       "description": "Directions, taxis, buses, tickets, the airport, and a rental car.",
       "kind": "phrases",
       "defaultEnabled": true
+    },
+    {
+      "id": "food-lodging",
+      "title": "Food and lodging",
+      "description": "Ordering, dietary needs, reservations, and checking in.",
+      "kind": "phrases",
+      "defaultEnabled": true
+    },
+    {
+      "id": "shopping-money",
+      "title": "Shopping and money",
+      "description": "Prices, bargaining at markets, paying, and tipping.",
+      "kind": "phrases",
+      "defaultEnabled": true
     }
-  ]
+  ],
+  "listening": "listening.json"
 }

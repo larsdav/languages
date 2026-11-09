@@ -1,8 +1,17 @@
 {
-  // The site's files are bundled into one Worker by scripts/bundle-worker.mjs.
+  // The site's files are bundled into dist/assets.js by scripts/bundle-worker.mjs.
+  // Secrets (set with `wrangler secret put`): ACCESS_EMAILS, comma-separated.
   "name": "languages",
-  "main": "dist/worker.js",
+  "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "PROGRESS", "class_name": "ProgressStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProgressStore"] }],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "therealdavidlarsen.cloudflareaccess.com",
+    "STT_DAILY_LIMIT": "400"
+  },
+  "observability": { "enabled": true }
 }

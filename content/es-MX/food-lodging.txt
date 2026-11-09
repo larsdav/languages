@@ -1,0 +1,54 @@
+# Food and lodging pack — Mexican Spanish
+# Format: Spanish | English | optional note
+
+## Restaurants
+Una mesa para dos, por favor | A table for two, please
+¿Tiene mesa afuera? | Do you have a table outside?
+¿Me trae la carta, por favor? | Could you bring me the menu, please?
+¿Qué me recomienda? | What do you recommend?
+¿Cuál es la especialidad de la casa? | What's the house specialty?
+¿Qué lleva? | What's in it?
+¿Pica mucho? | Is it very spicy?
+Sin chile, por favor | Without chili, please
+Poquito picante | Just a little spicy
+Para mí, los tacos al pastor | For me, the tacos al pastor | Pork marinated and cooked on a vertical spit
+Me da una quesadilla, por favor | I'll have a quesadilla, please | In Mexico City, ask con queso if you want cheese
+Quiero el menú del día | I want the set menu of the day | Often called la comida corrida in Mexico
+¿Tiene algo vegetariano? | Do you have anything vegetarian?
+Soy alérgico a los mariscos | I'm allergic to shellfish | Alérgica if you are a woman
+No como carne | I don't eat meat
+No puedo comer gluten | I can't eat gluten
+¿Esto tiene nueces? | Does this have nuts?
+Un agua de jamaica, por favor | A hibiscus drink, please | Aguas frescas are fruit or flower drinks
+Una botella de agua natural | A bottle of plain water | Natural = room temperature, not chilled
+Agua mineral, por favor | Sparkling water, please
+¿Me trae más tortillas? | Could you bring more tortillas?
+Para llevar, por favor | To go, please
+Para comer aquí | For here
+Está muy rico | It's delicious
+La cuenta, por favor | The check, please
+¿Me trae la cuenta? | Could you bring the check?
+¿Está incluida la propina? | Is the tip included?
+¿Aceptan tarjeta? | Do you take cards?
+
+## Lodging
+Tengo una reservación a nombre de… | I have a reservation under the name…
+¿Tiene una habitación disponible? | Do you have a room available?
+Una habitación para dos personas | A room for two people
+¿Por cuántas noches? | For how many nights?
+Por tres noches | For three nights
+¿Cuánto cuesta por noche? | How much is it per night?
+¿Está incluido el desayuno? | Is breakfast included?
+¿A qué hora es la salida? | What time is checkout?
+¿A qué hora es el desayuno? | What time is breakfast?
+¿Cuál es la contraseña del wifi? | What's the wifi password?
+¿Puedo dejar mi maleta aquí? | Can I leave my suitcase here?
+El aire acondicionado no funciona | The air conditioning doesn't work
+No hay agua caliente | There's no hot water
+¿Me puede dar otra toalla? | Can you give me another towel?
+Necesito más papel de baño | I need more toilet paper | Mexico; also papel higiénico
+La llave no funciona | The key doesn't work
+¿Hay estacionamiento? | Is there parking?
+¿Se puede tomar el agua de la llave? | Is the tap water safe to drink? | In most of Mexico, drink bottled or filtered water
+¿Dónde está el elevador? | Where is the elevator? | Mexico; Spain says ascensor
+Quiero cambiar de habitación | I'd like to change rooms

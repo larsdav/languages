@@ -1,0 +1,47 @@
+# Shopping and money pack — Mexican Spanish
+# Format: Spanish | English | optional note
+
+## Shopping
+¿Cuánto cuesta esto? | How much does this cost?
+¿Cuánto es? | How much is it?
+¿Cuánto cuestan? | How much do they cost?
+Es muy caro | It's very expensive
+¿Me lo deja más barato? | Can you give it to me cheaper? | Common at markets; prices in stores are fixed
+¿Me hace un descuento? | Can you give me a discount?
+¿Cuánto me da los dos? | How much for both? | Literally how much will you give me the two for
+Le doy doscientos | I'll give you two hundred
+Está bien, me lo llevo | Okay, I'll take it
+Solo estoy viendo, gracias | I'm just looking, thanks
+¿Tiene otro color? | Do you have another color?
+¿Tiene una talla más grande? | Do you have a bigger size?
+¿Tiene una talla más chica? | Do you have a smaller size? | Mexico often says chica for small
+¿Me lo puedo probar? | Can I try it on?
+¿Dónde están los probadores? | Where are the fitting rooms?
+Me queda bien | It fits me
+No me queda | It doesn't fit me
+¿Tiene una bolsa? | Do you have a bag?
+No necesito bolsa | I don't need a bag
+¿Me da un recibo? | Can I have a receipt?
+¿Me da una factura? | Can I have an invoice? | In Mexico a factura is an official tax receipt
+¿A qué hora abren? | What time do you open?
+¿A qué hora cierran? | What time do you close?
+
+## Paying and money
+¿Aceptan dólares? | Do you accept dollars?
+¿Puedo pagar con tarjeta? | Can I pay by card?
+Voy a pagar en efectivo | I'm going to pay in cash
+¿Tiene cambio? | Do you have change?
+No tengo cambio | I don't have change
+Quédese con el cambio | Keep the change (formal)
+¿Dónde hay un cajero? | Where is there an ATM? | Cajero automático in full
+¿A cuánto está el dólar? | What's the dollar exchange rate?
+Quiero cambiar dólares a pesos | I want to change dollars to pesos
+¿Me puede dar billetes más chicos? | Can you give me smaller bills?
+Un billete de quinientos | A five hundred bill
+Una moneda de diez pesos | A ten-peso coin
+¿Cuánto le doy de propina? | How much should I tip?
+Aquí tiene | Here you go
+La tarjeta no pasó | The card didn't go through
+¿Me cobra, por favor? | Can I pay, please? | Literally will you charge me
+¿Está incluido el IVA? | Is tax included? | IVA = value-added tax
+Me cobró de más | You charged me too much

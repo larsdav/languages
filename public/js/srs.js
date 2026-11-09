@@ -1,5 +1,6 @@
 // Spaced repetition: a small SM-2 style scheduler working in whole days.
 // Pure functions only, so it can be tested in Node.
+import { clozeWord } from "./cloze.js";
 
 export const AGAIN = 0;
 export const HARD = 1;
@@ -7,8 +8,9 @@ export const GOOD = 2;
 export const EASY = 3;
 
 const MIN_EASE = 1.3;
-// A reverse card (English -> Spanish) unlocks once the forward card
-// reaches this interval, so you recognise a word before producing it.
+// A reverse card (English -> Spanish), and for phrases a fill-in-the-blank
+// card, unlocks once the forward card reaches this interval, so you
+// recognise something before producing it.
 export const REVERSE_UNLOCK_DAYS = 4;
 
 export function dayNumber(date = new Date()) {
@@ -74,10 +76,15 @@ export function collect(packs, cards, today) {
       const rev = cards[revKey];
       if (!fwd) fresh.push({ key: fwdKey, pack: pack.id });
       else if (fwd.due <= today) due.push(fwdKey);
-      if (rev) {
-        if (rev.due <= today) due.push(revKey);
-      } else if (fwd && fwd.interval >= REVERSE_UNLOCK_DAYS) {
-        fresh.push({ key: revKey, pack: pack.id });
+      const followUps = [revKey];
+      if (pack.kind === "phrases" && clozeWord(item.es)) followUps.push(cardKey(pack.id, item.id, "c"));
+      for (const key of followUps) {
+        const c = cards[key];
+        if (c) {
+          if (c.due <= today) due.push(key);
+        } else if (fwd && fwd.interval >= REVERSE_UNLOCK_DAYS) {
+          fresh.push({ key, pack: pack.id });
+        }
       }
     }
   }
@@ -86,14 +93,16 @@ export function collect(packs, cards, today) {
   return { due, fresh };
 }
 
-// Picks up to `limit` new cards, taking reverse cards first (they are
-// words you already know) and then round-robin across packs.
+const isFollowUp = (key) => !key.endsWith(":f");
+
+// Picks up to `limit` new cards, taking unlocked reverse and fill-in cards
+// first (they build on things you know) and then round-robin across packs.
 export function pickNew(fresh, limit) {
   if (limit <= 0) return [];
-  const reverse = fresh.filter((f) => f.key.endsWith(":r")).map((f) => f.key);
+  const reverse = fresh.filter((f) => isFollowUp(f.key)).map((f) => f.key);
   const byPack = new Map();
   for (const f of fresh) {
-    if (f.key.endsWith(":r")) continue;
+    if (isFollowUp(f.key)) continue;
     if (!byPack.has(f.pack)) byPack.set(f.pack, []);
     byPack.get(f.pack).push(f.key);
   }

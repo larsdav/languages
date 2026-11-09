@@ -47,6 +47,21 @@ export function parsePack(text, packId) {
   return items;
 }
 
+export function validateListening(passages) {
+  const ids = new Set();
+  for (const p of passages) {
+    if (!p.id || ids.has(p.id)) throw new Error(`listening: missing or duplicate id ${p.id}`);
+    ids.add(p.id);
+    if (!p.title || !p.lines?.length) throw new Error(`listening ${p.id}: needs a title and lines`);
+    for (const l of p.lines) if (!l.es || !l.en || !l.who) throw new Error(`listening ${p.id}: each line needs who, es and en`);
+    for (const q of p.questions || []) {
+      if (!q.q || !Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) {
+        throw new Error(`listening ${p.id}: bad question "${q.q}"`);
+      }
+    }
+  }
+}
+
 async function main() {
   const languages = [];
   for (const dir of (await readdir(CONTENT, { withFileTypes: true })).filter((d) => d.isDirectory())) {
@@ -59,6 +74,13 @@ async function main() {
       await writeFile(join(OUT, file), JSON.stringify({ id: pack.id, items }, null, 0) + "\n");
       packs.push({ ...pack, file, count: items.length });
       console.log(`${meta.code}/${pack.id}: ${items.length} items`);
+    }
+    if (meta.listening) {
+      const { passages } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.listening), "utf8"));
+      validateListening(passages);
+      await writeFile(join(OUT, meta.code, "listening.json"), JSON.stringify({ passages }) + "\n");
+      meta.listening = `${meta.code}/listening.json`;
+      console.log(`${meta.code}/listening: ${passages.length} passages`);
     }
     languages.push({ ...meta, packs });
   }

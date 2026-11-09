@@ -1,11 +1,14 @@
 // Network first, falling back to the cache, so the app works offline
-// but always picks up new content when online.
-const CACHE = "lp-v1";
-const SHELL = ["./", "index.html", "styles.css", "js/app.js", "js/srs.js", "js/speech.js", "manifest.webmanifest", "icon.svg",
-  "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json"];
+// but always picks up new content when online. The API is never cached.
+const CACHE = "lp-v2";
+const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg",
+  "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js",
+  "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json",
+  "data/es-MX/food-lodging.json", "data/es-MX/shopping-money.json", "data/es-MX/listening.json"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Cache what we can; a sign-in redirect must not stop the install.
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -13,11 +16,12 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/cdn-cgi/")) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res.ok) {
+        if (res.ok && res.type === "basic") {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy));
         }

@@ -1,0 +1,129 @@
+import { DurableObject } from "cloudflare:workers";
+import { FILES } from "../dist/assets.js";
+import { mergeProgress } from "../public/js/merge.js";
+import { accessEmail } from "./access.js";
+
+const STT_MODEL = "@cf/openai/whisper-large-v3-turbo";
+const MAX_AUDIO_BYTES = 1_500_000; // about 30 seconds of compressed speech
+const LANG_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
+
+// One store per signed-in person, holding progress for each language.
+export class ProgressStore extends DurableObject {
+  async merge(lang, incoming) {
+    const key = `progress:${lang}`;
+    const merged = mergeProgress((await this.ctx.storage.get(key)) || null, incoming);
+    if (merged) await this.ctx.storage.put(key, merged);
+    return merged;
+  }
+
+  async get(lang) {
+    return (await this.ctx.storage.get(`progress:${lang}`)) || null;
+  }
+
+  // Counts speech-to-text calls per day so a bug cannot run up a bill.
+  async takeSttCall(day, limit) {
+    const key = `stt:${day}`;
+    const used = (await this.ctx.storage.get(key)) || 0;
+    if (used >= limit) return false;
+    await this.ctx.storage.put(key, used + 1);
+    return true;
+  }
+}
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+function toBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function user(request, env) {
+  // Local development only: wrangler dev with DEV_USER in .dev.vars.
+  if (env.DEV_USER && new URL(request.url).hostname === "localhost") return env.DEV_USER;
+  return accessEmail(request, env);
+}
+
+async function api(request, env, url) {
+  const email = await user(request, env);
+  if (!email) return json({ error: "sign-in required" }, 401);
+  const store = env.PROGRESS.get(env.PROGRESS.idFromName(email));
+
+  if (url.pathname === "/api/me") return json({ email });
+
+  if (url.pathname === "/api/progress") {
+    const lang = url.searchParams.get("lang") || "";
+    if (!LANG_RE.test(lang)) return json({ error: "bad lang" }, 400);
+    if (request.method === "GET") return json({ progress: await store.get(lang) });
+    if (request.method === "PUT") {
+      const text = await request.text();
+      if (text.length > 5_000_000) return json({ error: "too large" }, 413);
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return json({ error: "bad json" }, 400);
+      }
+      if (!body?.progress?.cards) return json({ error: "missing progress" }, 400);
+      return json({ progress: await store.merge(lang, body.progress) });
+    }
+    return json({ error: "method not allowed" }, 405);
+  }
+
+  if (url.pathname === "/api/stt" && request.method === "POST") {
+    const audio = new Uint8Array(await request.arrayBuffer());
+    if (!audio.length) return json({ error: "no audio" }, 400);
+    if (audio.length > MAX_AUDIO_BYTES) return json({ error: "recording too long" }, 413);
+    const day = new Date().toISOString().slice(0, 10);
+    if (!(await store.takeSttCall(day, Number(env.STT_DAILY_LIMIT || 400)))) {
+      return json({ error: "daily speech limit reached" }, 429);
+    }
+    if (env.STT_MOCK) return json({ text: env.STT_MOCK });
+    const language = (url.searchParams.get("lang") || "es").slice(0, 2);
+    const out = await env.AI.run(STT_MODEL, { audio: toBase64(audio), language, task: "transcribe", vad_filter: true });
+    return json({ text: (out?.text || "").trim() });
+  }
+
+  return json({ error: "not found" }, 404);
+}
+
+const decoded = new Map();
+function staticFile(url, method) {
+  let path = url.pathname === "/" ? "/index.html" : url.pathname;
+  let f = FILES[path];
+  if (!f) {
+    path = "/index.html";
+    f = FILES[path];
+  }
+  let body = f.body;
+  if (!f.text) {
+    if (!decoded.has(path)) decoded.set(path, Uint8Array.from(atob(f.body), (c) => c.charCodeAt(0)));
+    body = decoded.get(path);
+  }
+  return new Response(method === "HEAD" ? null : body, {
+    headers: {
+      "content-type": f.type,
+      "cache-control": f.type.startsWith("image/") ? "public, max-age=86400" : "no-cache",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "same-origin",
+      "permissions-policy": "microphone=(self)",
+    },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await api(request, env, url);
+      } catch (err) {
+        console.error(err);
+        return json({ error: "server error" }, 500);
+      }
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+    return staticFile(url, request.method);
+  },
+};
