@@ -30,7 +30,7 @@ Pare aquí, por favor | Stop here, please
 La próxima parada | The next stop
 Me bajo aquí | I'm getting off here
 ¿Dónde está el metro? | Where is the subway?
-La terminal de autobuses | The bus station
+La terminal de autobuses | The bus station | Also called la central de autobuses
 ¿A qué hora sale? | What time does it leave?
 ¿A qué hora llega? | What time does it arrive?
 ¿Dónde compro los boletos? | Where do I buy tickets?

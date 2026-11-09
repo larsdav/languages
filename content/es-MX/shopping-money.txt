@@ -8,7 +8,7 @@
 Es muy caro | It's very expensive
 ¿Me lo deja más barato? | Can you give it to me cheaper? | Common at markets; prices in stores are fixed
 ¿Me hace un descuento? | Can you give me a discount?
-¿Cuánto me da los dos? | How much for both? | Literally how much will you give me the two for
+¿En cuánto me deja los dos? | How much for both? | Literally for how much will you let me have the two
 Le doy doscientos | I'll give you two hundred
 Está bien, me lo llevo | Okay, I'll take it
 Solo estoy viendo, gracias | I'm just looking, thanks
@@ -39,7 +39,7 @@ Quiero cambiar dólares a pesos | I want to change dollars to pesos
 ¿Me puede dar billetes más chicos? | Can you give me smaller bills?
 Un billete de quinientos | A five hundred bill
 Una moneda de diez pesos | A ten-peso coin
-¿Cuánto le doy de propina? | How much should I tip?
+¿Cuánto se deja de propina? | How much do people usually tip?
 Aquí tiene | Here you go
 La tarjeta no pasó | The card didn't go through
 ¿Me cobra, por favor? | Can I pay, please? | Literally will you charge me

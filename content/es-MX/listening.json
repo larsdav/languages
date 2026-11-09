@@ -160,7 +160,7 @@
       "lines": [
         { "who": "B", "es": "Hola, ¿usted es el nuevo vecino?", "en": "Hi, are you the new neighbor?" },
         { "who": "A", "es": "Sí, me llamo Sam. Mucho gusto.", "en": "Yes, my name is Sam. Nice to meet you." },
-        { "who": "B", "es": "Igualmente. Yo soy Marisol. Soy de Cuba, pero vivo aquí hace veinte años.", "en": "Likewise. I'm Marisol. I'm from Cuba, but I've lived here for twenty years." },
+        { "who": "B", "es": "Igualmente. Yo soy Marisol. Soy de Cuba, pero vivo aquí desde hace veinte años.", "en": "Likewise. I'm Marisol. I'm from Cuba, but I've lived here for twenty years." },
         { "who": "A", "es": "Estoy aprendiendo español. Hablo un poco.", "en": "I'm learning Spanish. I speak a little." },
         { "who": "B", "es": "¡Qué bueno! Habla muy bien. Si necesita algo, me avisa.", "en": "That's great! You speak very well. If you need anything, let me know." }
       ],

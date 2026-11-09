@@ -2,6 +2,29 @@
 
 let voicesReady = null;
 let generation = 0;
+let audioEl = null;
+
+// Plays the server's natural voice for a phrase. Throws if it can't, so the
+// caller can fall back to the device voice.
+async function playNatural(text, voice, rate, gen) {
+  const res = await fetch(`api/tts?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(text)}`, { redirect: "manual" });
+  if (!res.ok || !(res.headers.get("content-type") || "").startsWith("audio/")) throw new Error(`tts ${res.status}`);
+  const blob = await res.blob();
+  if (gen !== generation) return;
+  const url = URL.createObjectURL(blob);
+  audioEl = new Audio(url);
+  audioEl.preservesPitch = true;
+  audioEl.playbackRate = rate;
+  try {
+    await new Promise((resolve, reject) => {
+      audioEl.onended = resolve;
+      audioEl.onerror = reject;
+      audioEl.play().catch(reject);
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 function loadVoices() {
   if (!("speechSynthesis" in window)) return Promise.resolve([]);
@@ -46,9 +69,19 @@ function utter(text, voice, lang, rate, pitch = 1) {
   });
 }
 
-export async function speak(text, { langs, voiceURI, rate = 0.9 }) {
-  if (!speechSupported()) return;
+export async function speak(text, { langs, voiceURI, rate = 0.9, natural = null }) {
   const gen = ++generation;
+  if (natural) {
+    try {
+      stopAudio();
+      if (speechSupported()) speechSynthesis.cancel();
+      return await playNatural(text, natural.voice, rate, gen);
+    } catch (err) {
+      if (gen !== generation) return;
+      console.warn("Natural voice unavailable, using the device voice", err);
+    }
+  }
+  if (!speechSupported()) return;
   const voices = await spanishVoices(langs);
   if (gen !== generation) return;
   const voice = voices.find((v) => v.voiceURI === voiceURI) || voices[0];
@@ -58,9 +91,23 @@ export async function speak(text, { langs, voiceURI, rate = 0.9 }) {
 
 // Plays a dialogue, giving each speaker a different voice when the device
 // has more than one Spanish voice (otherwise a different pitch).
-export async function speakDialogue(lines, { langs, voiceURI, rate = 1 }) {
-  if (!speechSupported()) return;
+export async function speakDialogue(lines, { langs, voiceURI, rate = 1, natural = null }) {
   const gen = ++generation;
+  if (natural) {
+    try {
+      stopAudio();
+      for (const line of lines) {
+        if (gen !== generation) return;
+        await playNatural(line.es.replace(/…/g, ", "), line.who === "B" ? natural.voiceB : natural.voice, rate, gen);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return;
+    } catch (err) {
+      if (gen !== generation) return;
+      console.warn("Natural voice unavailable, using the device voice", err);
+    }
+  }
+  if (!speechSupported()) return;
   const voices = await spanishVoices(langs);
   const first = voices.find((v) => v.voiceURI === voiceURI) || voices[0];
   const second = voices.find((v) => v !== first && v.lang === first?.lang) || voices.find((v) => v !== first);
@@ -73,7 +120,15 @@ export async function speakDialogue(lines, { langs, voiceURI, rate = 1 }) {
   }
 }
 
+function stopAudio() {
+  if (audioEl) {
+    audioEl.pause();
+    audioEl = null;
+  }
+}
+
 export function stopSpeaking() {
   generation++;
+  stopAudio();
   if (speechSupported()) speechSynthesis.cancel();
 }

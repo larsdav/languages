@@ -3,10 +3,14 @@ import { FILES } from "../dist/assets.js";
 import { mergeProgress } from "../public/js/merge.js";
 import { accessEmail } from "./access.js";
 import { chatTurn, cleanHistory } from "./chat.js";
+import { runNightly, sendReminder, localDayNumber } from "./nightly.js";
 
 const STT_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const MAX_AUDIO_BYTES = 1_500_000; // about 30 seconds of compressed speech
 const LANG_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
+const TTS_MODEL = "@cf/deepgram/aura-2-es";
+export const TTS_VOICES = ["aquila", "selena", "estrella", "javier", "sirio", "nestor", "carina", "celeste", "alvaro", "diana"];
+const MAX_TTS_CHARS = 300;
 
 // One store per signed-in person, holding progress for each language.
 export class ProgressStore extends DurableObject {
@@ -52,6 +56,41 @@ async function api(request, env, url) {
   const store = env.PROGRESS.get(env.PROGRESS.idFromName(email));
 
   if (url.pathname === "/api/me") return json({ email });
+
+  // Natural-voice audio, generated once per phrase and voice, then kept in R2.
+  if (url.pathname === "/api/tts" && request.method === "GET") {
+    const text = (url.searchParams.get("text") || "").replace(/…/g, ", ").trim();
+    const voice = url.searchParams.get("voice") || TTS_VOICES[0];
+    if (!text || text.length > MAX_TTS_CHARS) return json({ error: "bad text" }, 400);
+    if (!TTS_VOICES.includes(voice)) return json({ error: "bad voice" }, 400);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    const key = `tts/${voice}/${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}.mp3`;
+    const audioHeaders = { "content-type": "audio/mpeg", "cache-control": "private, max-age=31536000, immutable" };
+    const cached = await env.DATA.get(key);
+    if (cached) return new Response(cached.body, { headers: audioHeaders });
+    const day = new Date().toISOString().slice(0, 10);
+    if (!(await store.takeCall("tts", day, Number(env.TTS_DAILY_LIMIT || 1500)))) {
+      return json({ error: "daily voice limit reached" }, 429);
+    }
+    const out = await env.AI.run(TTS_MODEL, { text, speaker: voice, encoding: "mp3" });
+    const bytes = new Uint8Array(await new Response(out?.audio ? Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0)) : out).arrayBuffer());
+    if (!bytes.length) return json({ error: "no audio" }, 502);
+    await env.DATA.put(key, bytes, { httpMetadata: { contentType: "audio/mpeg" } });
+    return new Response(bytes, { headers: audioHeaders });
+  }
+
+  // Sends the reminder email now, so the learner can check it arrives.
+  if (url.pathname === "/api/reminder-test" && request.method === "POST") {
+    if (!env.EMAIL || !env.EMAIL_FROM) return json({ error: "email not set up" }, 501);
+    const today = localDayNumber(new Date(), env.TIME_ZONE || "America/Chicago");
+    try {
+      await sendReminder(env, email, await store.get("es-MX"), today);
+      return json({ sent: true, to: email });
+    } catch (err) {
+      console.error("reminder-test", err?.message);
+      return json({ error: "send failed", detail: String(err?.message || err).slice(0, 200) }, 502);
+    }
+  }
 
   if (url.pathname === "/api/progress") {
     const lang = url.searchParams.get("lang") || "";
@@ -137,6 +176,10 @@ function staticFile(url, method) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runNightly(env, new Date(controller.scheduledTime)));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {

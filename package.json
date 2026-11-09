@@ -6,7 +6,8 @@
     "build": "node scripts/build-data.mjs && node scripts/bundle-worker.mjs",
     "test": "node --test test/*.test.mjs",
     "dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && npm test && wrangler deploy"
+    "deploy": "npm run build && npm test && wrangler deploy",
+    "e2e": "node scripts/run-e2e.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.158.0"

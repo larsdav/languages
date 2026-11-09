@@ -40,3 +40,15 @@ export async function sendChat(lang, scenarioId, messages) {
     return { error: navigator.onLine === false ? "offline" : "network" };
   }
 }
+
+// Sends the daily reminder email now, to check it arrives.
+export async function sendTestReminder() {
+  try {
+    const res = await fetch("api/reminder-test", { method: "POST", redirect: "manual" });
+    if (res.type === "opaqueredirect" || res.status === 401) return { error: "signin" };
+    const body = await res.json().catch(() => ({}));
+    return res.ok ? body : { error: body.error || "server" };
+  } catch {
+    return { error: "network" };
+  }
+}

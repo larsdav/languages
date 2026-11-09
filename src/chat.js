@@ -29,8 +29,9 @@ const FEEDBACK_SCHEMA = {
     ok: { type: "boolean", description: "True if the message is correct and natural enough that a native speaker would not change it" },
     corrected: { type: "string", description: "The learner's message rewritten as a native Mexican Spanish speaker would say it; identical to the original when ok is true" },
     explanation: { type: "string", description: "One or two short, kind sentences in English explaining the main fix; empty when ok is true" },
+    english: { type: "string", description: "A natural English translation of the corrected message" },
   },
-  required: ["ok", "corrected", "explanation"],
+  required: ["ok", "corrected", "explanation", "english"],
   additionalProperties: false,
 };
 
@@ -72,6 +73,7 @@ export function correctionPrompt(s, history) {
       "Set ok to true when a native Mexican Spanish speaker would accept it as is; ignore missing accents, capitalization and the opening ¿ or ¡ (mention a missing accent only if it changes the meaning).",
       "Otherwise give the corrected message as a native speaker would naturally say it in this situation, keeping the learner's meaning and staying close to their words, and explain the most important fix kindly in one or two short sentences of plain English.",
       "If they wrote in English, put the natural Spanish in corrected and set ok to false.",
+      "Always give a natural English translation of the corrected message in english.",
     ].join("\n"),
     user: `${context ? `Conversation so far:\n${context}\n\n` : ""}Learner's latest message:\n${last}`,
   };
@@ -148,7 +150,13 @@ async function correction(env, s, history) {
     source = "workers-ai";
   }
   if (!out || typeof out.ok !== "boolean") return null;
-  return { ok: out.ok, corrected: String(out.corrected || "").trim(), explanation: String(out.explanation || "").trim(), source };
+  return {
+    ok: out.ok,
+    corrected: String(out.corrected || "").trim(),
+    explanation: String(out.explanation || "").trim(),
+    english: String(out.english || "").trim(),
+    source,
+  };
 }
 
 // Returns { reply, feedback } or throws.
@@ -156,7 +164,7 @@ export async function chatTurn(env, scenario, history) {
   if (env.CHAT_MOCK) {
     return {
       reply: { es: "¡Claro! ¿Algo más?", en: "Sure! Anything else?", goalReached: history.length >= 5 },
-      feedback: { ok: false, corrected: "Quiero dos tacos, por favor.", explanation: "Mock correction for local testing.", source: "mock" },
+      feedback: { ok: false, corrected: "Quiero dos tacos, por favor.", explanation: "Mock correction for local testing.", english: "I'd like two tacos, please.", source: "mock" },
     };
   }
   const [reply, feedback] = await Promise.all([

@@ -132,7 +132,7 @@ pasar | to pass; to happen; to spend (time)
 deber | must; to owe
 poner | to put
 parecer | to seem
-quedar | to stay; to remain | Quedar en = to agree to meet
+quedar | to stay; to remain | Quedar en = to agree to do something: quedamos en vernos
 creer | to believe; to think
 hablar | to speak; to talk
 llevar | to carry; to take; to wear
@@ -362,7 +362,7 @@ la maleta | suitcase
 el pasaporte | passport
 el mapa | map | Masculine despite ending in -a
 el edificio | building
-el piso | floor; apartment
+el piso | floor (of a building); the ground | In Mexico an apartment is un departamento
 el estacionamiento | parking lot | Mexico
 la gasolina | gasoline
 la izquierda | left

@@ -49,7 +49,7 @@ Perdí mi pasaporte | I lost my passport
 Me robaron la cartera | My wallet was stolen
 Me robaron el celular | My phone was stolen
 Perdí mis llaves | I lost my keys
-¿Dónde está la embajada de Estados Unidos? | Where is the US embassy?
+¿Dónde está la embajada de Estados Unidos? | Where is the US embassy? | Outside Mexico City, ask for el consulado
 Necesito hacer una denuncia | I need to file a police report
 ¿Alguien ha visto una mochila negra? | Has anyone seen a black backpack?
 Estoy bien, gracias | I'm okay, thank you

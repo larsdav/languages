@@ -77,7 +77,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .stat .num { display: block; font-size: 2rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat .label { font-size: 0.8rem; color: var(--muted); }
 .actions { display: grid; gap: 10px; margin: 16px 0; }
-.menu { display: flex; gap: 16px; justify-content: center; }
+.menu { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
 .note { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; }
 .note.warn { background: transparent; border: 1px solid var(--line); }
 
@@ -208,3 +208,18 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 4px; border-ra
 .examples li { display: flex; gap: 10px; align-items: center; }
 .examples .es { display: block; font-weight: 600; }
 .examples .en { display: block; color: var(--muted); font-size: 0.9rem; }
+
+/* Trip, phrasebook, progress */
+.note.trip { background: var(--surface); border: 1px solid var(--line); }
+.search { width: 100%; font: inherit; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); margin-bottom: 12px; }
+.examples.pb li { align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.examples.pb li > span:nth-child(2) { flex: 1; }
+.pb-pack { white-space: nowrap; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.week .day { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bar-v { height: 110px; width: 100%; max-width: 32px; background: var(--line); border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
+.bar-v span { display: block; width: 100%; background: var(--accent); border-radius: 8px 8px 0 0; }
+.milestone { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; }
+.milestone p { margin: 4px 0; }
+.summary.left { text-align: left; color: var(--text); padding-left: 18px; list-style: disc; }
+.settings input[type="date"] { font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }

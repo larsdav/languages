@@ -14,6 +14,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
 - **Phase 4:** eleven short grammar lessons with quick checks, the small-talk
   and Florida packs, and three more conversation scenes (family, travel
   plans, an AC repair call in Orlando). A second language is deferred.
+- **Improvements:** conversation corrections become flashcards ("My mistakes"),
+  missed spoken phrases come back the next day, a natural Cloudflare voice
+  (cached in R2), a progress page, an offline phrasebook, trip mode, evening
+  reminder emails, and nightly backups.
 
 ## Using it
 
@@ -26,6 +30,13 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **Phrasebook**: search every phrase in English or Spanish, offline.
+- **Progress**: minutes per day, total hours, and a projection toward the
+  plan's milestones (150 to 200 hours for travel conversation).
+- **Trip mode** (Settings): pick Mexico or Florida and a date; for the 90 days
+  before it, new cards come from that place's packs first.
+- **My mistakes**: every correction from a conversation becomes a card, with
+  the reason and what you said. Remove any of them under Word packs.
 - **Grammar**: eleven three-minute lessons (gender, ser and estar, present
   tense, key irregular verbs, questions, gustar, ir a, tú and usted, por and
   para, a first look at the past), each ending in a three-question check. The
@@ -60,7 +71,8 @@ progress.
 Listening dialogues are in `content/<language>/listening.json` and grammar
 lessons in `content/<language>/grammar.json`.
 
-All phrases still need a check against a dictionary and native-speaker audio.
+A first review pass and what still needs a native speaker are in
+`docs/content-review.md`.
 
 ## Sign-in and paid services
 
@@ -83,6 +95,19 @@ Workers AI. `CHAT_DAILY_LIMIT` caps turns per person per day. Scenarios live
 in `content/<language>/scenarios.json`; the server reads them from the
 bundle, so the browser cannot change a scenario's prompt.
 
+Audio uses the device's voice, or (default when signed in) Deepgram Aura-2
+Spanish on Workers AI through `/api/tts`. Each phrase is generated once per
+voice (about $0.03 per 1,000 characters), stored in the `languages-data` R2
+bucket, and cached by the browser for offline use. `TTS_DAILY_LIMIT` caps new
+generations per day.
+
+A cron trigger runs nightly at 01:00 UTC (7 or 8 pm Central): it backs up each
+allowed user's progress to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
+kept) and emails a reminder through Cloudflare Email Routing to anyone who
+hasn't practiced that day, unless they turned reminders off. The sender is
+`EMAIL_FROM`; each recipient must be a verified destination address in Email
+Routing.
+
 For local development put `DEV_USER=you@example.com` (and optionally
 `STT_MOCK=some text`, `CHAT_MOCK=1`) in `.dev.vars`; the bypass only works on localhost.
 
@@ -92,6 +117,7 @@ For local development put `DEV_USER=you@example.com` (and optionally
 npm install
 npm test          # scheduler, content, sync and sign-in checks
 npm run dev       # local server via wrangler
+npm run e2e       # browser test of the main flows against wrangler dev with mocks
 npm run deploy    # manual deploy: build, test, deploy to Cloudflare Workers
 ```
 

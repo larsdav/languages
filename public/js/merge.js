@@ -40,6 +40,8 @@ export function mergeProgress(a, b) {
     listening: mergeById(a.listening, b.listening),
     talks: mergeById(a.talks, b.talks),
     grammar: mergeById(a.grammar, b.grammar),
+    custom: mergeById(a.custom, b.custom),
+    minutes: mergeHistory(a.minutes, b.minutes),
     settings: newer(a.settings, b.settings),
     streak: mergeStreak(a.streak, b.streak),
     daily: mergeDaily(a.daily, b.daily),

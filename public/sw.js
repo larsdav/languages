@@ -1,8 +1,8 @@
 // Network first, falling back to the cache, so the app works offline
 // but always picks up new content when online. The API is never cached.
-const CACHE = "lp-v4";
+const CACHE = "lp-v5";
 const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg",
-  "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js",
+  "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js", "js/extras.js",
   "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json",
   "data/es-MX/food-lodging.json", "data/es-MX/shopping-money.json", "data/es-MX/health-emergencies.json",
   "data/es-MX/small-talk.json", "data/es-MX/florida.json",
@@ -14,11 +14,26 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== AUDIO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+const AUDIO = "lp-audio-v1";
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  // Natural-voice audio never changes for a given phrase: keep it for offline use.
+  if (e.request.method === "GET" && url.origin === location.origin && url.pathname === "/api/tts") {
+    e.respondWith(
+      caches.open(AUDIO).then(async (c) => {
+        const hit = await c.match(e.request);
+        if (hit) return hit;
+        const res = await fetch(e.request);
+        if (res.ok && (res.headers.get("content-type") || "").startsWith("audio/")) c.put(e.request, res.clone());
+        return res;
+      }),
+    );
+    return;
+  }
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/cdn-cgi/")) return;
   e.respondWith(
     fetch(e.request)

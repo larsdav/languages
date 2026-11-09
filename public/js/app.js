@@ -4,7 +4,8 @@ import { compareSpeech, verdict } from "./compare.js";
 import { mergeProgress } from "./merge.js";
 import { canRecord, startRecording, transcribe } from "./recorder.js";
 import { speak, speakDialogue, stopSpeaking, spanishVoices, speechSupported } from "./speech.js";
-import { whoAmI, pushProgress, sendChat } from "./sync.js";
+import { whoAmI, pushProgress, sendChat, sendTestReminder } from "./sync.js";
+import * as extras from "./extras.js";
 
 const APP_NAME = "Spanish Practice"; // working name until one is chosen
 const STORE_KEY = "lp:v1";
@@ -39,13 +40,27 @@ function defaultProgress() {
     listening: {},
     talks: {},
     grammar: {},
-    settings: { newPerDay: 12, autoPlay: true, rate: 0.9, voiceURI: null, enabledPacks: {}, t: 0 },
+    custom: {},
+    minutes: {},
+    settings: {
+      newPerDay: 12,
+      autoPlay: true,
+      rate: 0.9,
+      voiceURI: null,
+      voiceSource: "natural",
+      naturalVoice: "aquila",
+      naturalVoiceB: "javier",
+      reminders: true,
+      trip: null,
+      enabledPacks: {},
+      t: 0,
+    },
   };
 }
 
 function normalizeProgress(p) {
   const d = defaultProgress();
-  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, talks: p.talks || {}, grammar: p.grammar || {}, flags: p.flags || {} };
+  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, talks: p.talks || {}, grammar: p.grammar || {}, custom: p.custom || {}, minutes: p.minutes || {}, flags: p.flags || {} };
 }
 
 function load() {
@@ -144,21 +159,34 @@ function daily() {
   return progress.daily;
 }
 
+// The learner's own cards come first, then the packs they switched on.
 function enabledPacks() {
-  return lang.packs
-    .filter((p) => progress.settings.enabledPacks[p.id] ?? p.defaultEnabled)
-    .map((p) => packs[p.id]);
+  const mine = extras.minePack(progress.custom);
+  return [
+    ...(mine.items.length ? [mine] : []),
+    ...lang.packs.filter((p) => progress.settings.enabledPacks[p.id] ?? p.defaultEnabled).map((p) => packs[p.id]),
+  ];
+}
+
+function packById(id) {
+  return id === extras.MINE ? extras.minePack(progress.custom) : packs[id];
 }
 
 function itemFor(key) {
   const [packId, rest] = key.split("/");
   const [itemId, dir] = rest.split(":");
-  const pack = packs[packId];
+  const pack = packById(packId);
   return { pack, item: pack?.byId.get(itemId), dir };
 }
 
+// Due cards plus the new cards on offer, with trip mode applied.
+function collectCards() {
+  const c = srs.collect(enabledPacks(), progress.cards, today());
+  return { due: c.due, fresh: extras.applyTrip(c.fresh, progress.settings.trip, today()) };
+}
+
 function counts() {
-  const { due, fresh } = srs.collect(enabledPacks(), progress.cards, today());
+  const { due, fresh } = collectCards();
   const newLeft = Math.max(0, progress.settings.newPerDay - daily().newCount);
   return { due: due.length, newToday: Math.min(newLeft, fresh.length) };
 }
@@ -166,9 +194,15 @@ function counts() {
 const activeFlags = () => Object.entries(progress.flags).filter(([, f]) => !f.deleted);
 const langs = () => [lang.speechLang, ...lang.speechFallbacks];
 
+// The natural (server) voice needs sign-in; otherwise use the device's voice.
+function natural() {
+  const s = progress.settings;
+  return s.voiceSource === "natural" && account.status === "on" ? { voice: s.naturalVoice, voiceB: s.naturalVoiceB } : null;
+}
+
 function speakEs(text, slow = false) {
   const rate = progress.settings.rate * (slow ? 0.7 : 1);
-  return speak(text, { langs: langs(), voiceURI: progress.settings.voiceURI, rate });
+  return speak(text, { langs: langs(), voiceURI: progress.settings.voiceURI, rate, natural: natural() });
 }
 
 function audioButtons(es) {
@@ -195,7 +229,7 @@ function resetRecording() {
   recording = null;
 }
 
-async function toggleMic(id, target) {
+async function toggleMic(id, target, onScore) {
   const box = document.getElementById(id);
   if (!box) return;
   const btn = box.querySelector(".mic-btn");
@@ -228,6 +262,7 @@ async function toggleMic(id, target) {
       <p class="match" lang="${esc(lang.code)}">${words.map((w) => `<span class="${w.ok ? "hit" : "miss"}">${esc(w.word)}</span>`).join(" ")}</p>
       <p class="verdict ${v.tone}">${esc(v.label)}</p>`;
     if (session?.speakScores) session.speakScores.push(score);
+    onScore?.(score);
     return;
   }
   stopSpeaking();
@@ -235,7 +270,7 @@ async function toggleMic(id, target) {
     btn.classList.add("live");
     btn.innerHTML = `<span aria-hidden="true">⏹</span> Stop`;
     out.innerHTML = `<p class="small muted">Listening… tap Stop when you're done.</p>`;
-    recording = await startRecording({ maxMs: 10000, onAutoStop: () => toggleMic(id, target) });
+    recording = await startRecording({ maxMs: 10000, onAutoStop: () => toggleMic(id, target, onScore) });
   } catch {
     recording = null;
     btn.classList.remove("live");
@@ -243,6 +278,14 @@ async function toggleMic(id, target) {
     out.innerHTML = `<p class="small warn">The microphone is blocked. Allow it in your browser settings to use speech checking.</p>`;
   }
 }
+
+function logMinutes(mins) {
+  const d = today();
+  // Capped so a session left open by accident doesn't inflate the total.
+  progress.minutes[d] = (progress.minutes[d] || 0) + Math.min(mins, 60);
+}
+
+const NATURAL_VOICES = ["aquila", "selena", "estrella", "javier", "sirio", "nestor", "carina", "celeste", "alvaro", "diana"];
 
 // ---------- views ----------
 
@@ -273,6 +316,7 @@ function homeView() {
       <div class="stat"><span class="num">${c.newToday}</span><span class="label">new cards today</span></div>
     </section>
     ${doneToday ? `<p class="note good">Today's practice is done. Extra sessions still help.</p>` : ""}
+    ${tripNote()}
     <div class="actions">
       <button class="primary big" data-start="full">Start session<small>Flashcards, speaking, listening and a conversation · 20 to 30 minutes</small></button>
       <button class="secondary big" data-start="short">Short day<small>Flashcards and two phrases aloud · about 8 minutes</small></button>
@@ -281,6 +325,8 @@ function homeView() {
       <button class="link" data-go="talks">Conversation</button>
       <button class="link" data-go="grammar">Grammar</button>
       <button class="link" data-start="listen">Listening</button>
+      <button class="link" data-go="phrasebook">Phrasebook</button>
+      <button class="link" data-go="progress">Progress</button>
       <button class="link" data-go="packs">Word packs</button>
       <button class="link" data-go="settings">Settings</button>
     </nav>
@@ -289,6 +335,17 @@ function homeView() {
     <p class="muted small sync ${account.status}">${syncLine()}</p>
     ${speechSupported() ? "" : `<p class="note warn">This browser cannot speak. Try Safari or Chrome to hear the audio.</p>`}
   </main>`);
+}
+
+function mineSection() {
+  const mine = extras.minePack(progress.custom);
+  return `<h2>My mistakes (${mine.items.length})</h2>
+    ${
+      mine.items.length
+        ? `<p class="small muted">Corrections from your conversations. They're always on and come first among new cards.</p>
+           <ul class="flags">${mine.items.map((i) => `<li><strong lang="${esc(lang.code)}">${esc(i.es)}</strong> — ${esc(i.en)} <button class="link" data-unmine="${esc(i.id)}">Remove</button></li>`).join("")}</ul>`
+        : `<p class="small muted">When a conversation corrects you, the better sentence lands here as a card.</p>`
+    }`;
 }
 
 function packsView() {
@@ -314,7 +371,15 @@ function packsView() {
     <h1>Word packs</h1>
     <p class="muted">New cards are drawn from the switched-on packs in turn. Phrases you know well also come back as fill-in-the-blank cards.</p>
     <ul class="packs">${rows}</ul>
+    ${mineSection()}
   </main>`);
+  $app.querySelectorAll("[data-unmine]").forEach((b) =>
+    b.addEventListener("click", () => {
+      progress.custom = { ...progress.custom, [b.dataset.unmine]: { ...progress.custom[b.dataset.unmine], deleted: true, t: Date.now() } };
+      save();
+      packsView();
+    }),
+  );
   $app.querySelectorAll("[data-pack]").forEach((el) =>
     el.addEventListener("change", () => {
       progress.settings.enabledPacks[el.dataset.pack] = el.checked;
@@ -332,10 +397,38 @@ async function settingsView() {
     <label class="field">New cards per day
       <select id="newPerDay">${[5, 8, 12, 15, 20, 30].map((n) => `<option ${n === s.newPerDay ? "selected" : ""}>${n}</option>`).join("")}</select>
     </label>
-    <label class="field">Voice <select id="voice"><option value="">Best available</option></select></label>
+    <h2>Voice</h2>
+    <label class="field">Audio
+      <select id="voiceSource">
+        <option value="natural" ${s.voiceSource === "natural" ? "selected" : ""}>Natural voice (Cloudflare)</option>
+        <option value="device" ${s.voiceSource === "device" ? "selected" : ""}>This device's voice</option>
+      </select>
+    </label>
+    ${
+      s.voiceSource === "natural"
+        ? `<label class="field">Main voice <select id="naturalVoice">${NATURAL_VOICES.map((v) => `<option ${v === s.naturalVoice ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+           <label class="field">Second voice (dialogues) <select id="naturalVoiceB">${NATURAL_VOICES.map((v) => `<option ${v === s.naturalVoiceB ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+           <p class="small muted">Voices differ in accent. Try a few with Test voice and keep the one that sounds most like the Spanish you want to hear. ${account.status === "on" ? "" : "The natural voice needs sign-in; until then the device voice plays."}</p>`
+        : `<label class="field">Device voice <select id="voice"><option value="">Best available</option></select></label>`
+    }
     <label class="field">Speed <input id="rate" type="range" min="0.5" max="1.2" step="0.05" value="${s.rate}"><span id="rateVal">${s.rate}</span></label>
     <button class="secondary" id="testVoice">Test voice</button>
     <label class="toggle"><input type="checkbox" id="autoPlay" ${s.autoPlay ? "checked" : ""}><span>Play Spanish audio automatically</span></label>
+
+    <h2>Trip</h2>
+    <p class="small muted">Set a trip and, for the 90 days before it, new cards come from the packs for that place first.</p>
+    <label class="field">Going to
+      <select id="tripPlace">
+        <option value="">No trip planned</option>
+        <option value="mexico" ${s.trip?.place === "mexico" ? "selected" : ""}>Mexico</option>
+        <option value="florida" ${s.trip?.place === "florida" ? "selected" : ""}>Florida</option>
+      </select>
+    </label>
+    <label class="field">Date <input type="date" id="tripDate" value="${esc(s.trip?.date || "")}"></label>
+
+    <h2>Daily reminder</h2>
+    <label class="toggle"><input type="checkbox" id="reminders" ${s.reminders !== false ? "checked" : ""}><span>Email me in the evening if I haven't practiced</span></label>
+    ${account.status === "on" ? `<button class="secondary" id="testReminder">Send a test email</button><span class="small muted" id="reminderStatus"></span>` : ""}
 
     <h2>Sync between devices</h2>
     <p class="small sync ${account.status}">${syncLine()}</p>
@@ -358,15 +451,35 @@ async function settingsView() {
     <button class="danger" id="reset">Reset progress on this device</button>
   </main>`);
 
-  const voiceSel = document.getElementById("voice");
-  const voices = await spanishVoices(langs());
-  voiceSel.insertAdjacentHTML(
-    "beforeend",
-    voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join(""),
-  );
-  if (!voices.length) voiceSel.insertAdjacentHTML("afterend", `<span class="small warn">No Spanish voice found on this device.</span>`);
-
   const bind = (id, ev, fn) => document.getElementById(id)?.addEventListener(ev, fn);
+  bind("voiceSource", "change", (e) => {
+    s.voiceSource = e.target.value;
+    touchSettings();
+    settingsView();
+  });
+  bind("naturalVoice", "change", (e) => ((s.naturalVoice = e.target.value), touchSettings(), speakEs("Hola, ¿cómo está? Bienvenido.")));
+  bind("naturalVoiceB", "change", (e) => {
+    s.naturalVoiceB = e.target.value;
+    touchSettings();
+    speak("Hola, ¿cómo está? Bienvenido.", { langs: langs(), rate: s.rate, natural: natural() && { voice: s.naturalVoiceB } });
+  });
+  const saveTrip = () => {
+    const place = document.getElementById("tripPlace").value;
+    const date = document.getElementById("tripDate").value;
+    s.trip = place ? { place, date: date || null } : null;
+    touchSettings();
+  };
+  bind("tripPlace", "change", saveTrip);
+  bind("tripDate", "change", saveTrip);
+  bind("reminders", "change", (e) => ((s.reminders = e.target.checked), touchSettings()));
+  bind("testReminder", "click", async (e) => {
+    e.target.disabled = true;
+    const out = document.getElementById("reminderStatus");
+    out.textContent = " Sending…";
+    const r = await sendTestReminder();
+    out.textContent = r.sent ? ` Sent to ${r.to}. Check your inbox (and spam).` : ` Couldn't send: ${r.error}${r.detail ? ` (${r.detail})` : ""}`;
+    e.target.disabled = false;
+  });
   bind("newPerDay", "change", (e) => ((s.newPerDay = Number(e.target.value)), touchSettings()));
   bind("voice", "change", (e) => ((s.voiceURI = e.target.value || null), touchSettings()));
   bind("rate", "input", (e) => {
@@ -436,6 +549,19 @@ async function settingsView() {
       homeView();
     }
   });
+
+  // Loaded last: some browsers take a moment to list their voices, and the
+  // buttons above must work in the meantime.
+  const voiceSel = document.getElementById("voice");
+  if (voiceSel) {
+    const voices = await spanishVoices(langs());
+    if (!document.body.contains(voiceSel)) return;
+    voiceSel.insertAdjacentHTML(
+      "beforeend",
+      voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === s.voiceURI ? "selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join(""),
+    );
+    if (!voices.length) voiceSel.insertAdjacentHTML("afterend", `<span class="small warn">No Spanish voice found on this device.</span>`);
+  }
 }
 
 // ---------- session ----------
@@ -452,7 +578,7 @@ function startSession(mode) {
   }
   const cfg = mode === "short" ? SHORT_DAY : FULL_DAY;
   const t = today();
-  const { due, fresh } = srs.collect(enabledPacks(), progress.cards, t);
+  const { due, fresh } = collectCards();
   const newLeft = Math.max(0, progress.settings.newPerDay - daily().newCount);
   const newLimit = mode === "short" ? Math.min(SHORT_DAY.maxNew, newLeft) : newLeft;
   const reviews = due.slice(0, Math.max(0, cfg.maxCards - newLimit));
@@ -565,6 +691,7 @@ function cardView() {
     cardView();
   });
   $app.querySelector("[data-mic]")?.addEventListener("click", () => toggleMic("cardMic", item.es));
+  // (Reverse and fill-in cards are graded by the learner, so the score only informs.)
   document.getElementById("flag")?.addEventListener("click", () => {
     progress.flags[flagKey] = flagged
       ? { ...progress.flags[flagKey], deleted: true, t: Date.now() }
@@ -602,7 +729,7 @@ function speakPool(n) {
   const started = [];
   const unstarted = [];
   for (const p of phrasePacks) {
-    for (const it of p.items) (progress.cards[srs.cardKey(p.id, it.id, "f")] ? started : unstarted).push(it);
+    for (const it of p.items) (progress.cards[srs.cardKey(p.id, it.id, "f")] ? started : unstarted).push({ ...it, packId: p.id });
   }
   return [...started.sort(() => Math.random() - 0.5), ...unstarted].slice(0, n);
 }
@@ -632,7 +759,16 @@ function speakView() {
       <button class="primary big" id="next">${stt ? "Next" : "I said it"}</button>
     </main>`);
   setTimeout(() => speakEs(it.es), 200);
-  $app.querySelector("[data-mic]")?.addEventListener("click", () => toggleMic("speakMic", it.es));
+  $app.querySelector("[data-mic]")?.addEventListener("click", () =>
+    toggleMic("speakMic", it.es, (score) => {
+      // Missed words: review this phrase tomorrow rather than weeks from now.
+      const key = srs.cardKey(it.packId, it.id, "f");
+      if (score < 0.75 && progress.cards[key]) {
+        progress.cards[key] = extras.bringForward(progress.cards[key], today());
+        save();
+      }
+    }),
+  );
   document.getElementById("quit").onclick = () => doneView();
   document.getElementById("next").onclick = () => {
     session.speak.i += 1;
@@ -648,7 +784,7 @@ function pickPassage() {
 }
 
 function playPassage(p) {
-  return speakDialogue(p.lines, { langs: langs(), voiceURI: progress.settings.voiceURI, rate: 1 });
+  return speakDialogue(p.lines, { langs: langs(), voiceURI: progress.settings.voiceURI, rate: 1, natural: natural() });
 }
 
 function listenView() {
@@ -751,6 +887,105 @@ function listenView() {
   document.getElementById("quit").onclick = () => doneView();
 }
 
+// ---------- trip, phrasebook, progress ----------
+
+function tripNote() {
+  const trip = progress.settings.trip;
+  const left = extras.tripDaysLeft(trip, today());
+  if (left === null || left < 0) return "";
+  const place = trip.place === "florida" ? "Florida" : "Mexico";
+  const when = left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`;
+  return `<p class="note trip">✈️ Trip to ${place} ${when}.${left <= 90 ? ` New cards focus on ${place} phrases.` : ""}</p>`;
+}
+
+function phrasebookView(query = "") {
+  const all = [extras.minePack(progress.custom), ...lang.packs.map((m) => packs[m.id])];
+  const results = extras.searchPhrases(all, query);
+  const list = results
+    .map(
+      (r) => `<li><button class="icon sm" data-say="${esc(r.es)}" aria-label="Play">🔊</button>
+        <span><span class="es" lang="${esc(lang.code)}">${esc(r.es)}</span><span class="en">${esc(r.en)}</span>${r.note ? `<span class="small muted">${esc(r.note)}</span>` : ""}</span>
+        <span class="small muted pb-pack">${esc(r.pack)}</span></li>`,
+    )
+    .join("");
+  const hadFocus = document.activeElement?.id === "pbSearch";
+  render(`${header(true)}
+  <main>
+    <h1>Phrasebook</h1>
+    <input id="pbSearch" class="search" type="search" placeholder="Search in English or Spanish…" value="${esc(query)}" autocomplete="off">
+    ${
+      query.trim()
+        ? results.length
+          ? `<ul class="examples pb">${list}</ul>`
+          : `<p class="muted">Nothing found for “${esc(query)}”.</p>`
+        : `<p class="muted">Every phrase in the app, searchable offline. Try “bathroom”, “cuánto” or “allergic”.</p>`
+    }
+  </main>`);
+  const input = document.getElementById("pbSearch");
+  if (hadFocus || !query) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+  let timer = null;
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => phrasebookView(input.value), 150);
+  });
+}
+
+function progressView() {
+  const st = extras.practiceStats(progress.minutes, today());
+  const max = Math.max(30, ...st.week.map((w) => w.minutes));
+  const dayName = (d) => new Date(d * 86400000).toLocaleDateString([], { weekday: "short", timeZone: "UTC" });
+  const cards = Object.values(progress.cards);
+  const mature = cards.filter((c) => c.interval >= 21).length;
+  const lessonsDone = lessons.filter((l) => progress.grammar[l.id]?.done).length;
+  const talksDone = Object.values(progress.talks).filter((t) => t.completed).length;
+  const fmtH = (h) => (h < 10 ? h.toFixed(1) : Math.round(h));
+  render(`${header(true)}
+  <main class="progress">
+    <h1>Progress</h1>
+    <section class="stats">
+      <div class="stat"><span class="num">${fmtH(st.hours)}</span><span class="label">hours practiced</span></div>
+      <div class="stat"><span class="num">${st.last7}</span><span class="label">minutes this week</span></div>
+      <div class="stat"><span class="num">${srs.currentStreak(progress.streak, today())}</span><span class="label">day streak</span></div>
+    </section>
+    <h2>Last 7 days</h2>
+    <div class="week" role="img" aria-label="Minutes practiced each of the last 7 days: ${st.week.map((w) => w.minutes).join(", ")}">
+      ${st.week
+        .map(
+          (w) => `<div class="day"><div class="bar-v"><span style="height:${Math.round((w.minutes / max) * 100)}%"></span></div><span class="small">${w.minutes}</span><span class="small muted">${dayName(w.day)}</span></div>`,
+        )
+        .join("")}
+    </div>
+    <p class="small muted">Goal: 20 to 30 minutes a day. Time is counted when a session, lesson or conversation finishes.</p>
+    <h2>Toward your milestones</h2>
+    ${st.projections
+      .map(
+        (m) => `<div class="milestone">
+          <p><strong>${esc(m.label)}</strong> <span class="small muted">${m.from} to ${m.to} hours</span></p>
+          <div class="bar" role="progressbar" aria-valuenow="${Math.round(m.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(m.label)}"><span style="width:${m.pct}%"></span></div>
+          <p class="small muted">${
+            m.daysToStart === 0
+              ? "Reached. ¡Felicidades!"
+              : m.daysToStart === null
+                ? "After a week of practice, this shows a projected date."
+                : `At your last-30-day pace (${Math.round(st.pace30)} min a day), about ${m.daysToStart < 365 ? `${Math.round(m.daysToStart / 30)} months` : `${(m.daysToStart / 365).toFixed(1)} years`} to go.`
+          }</p>
+        </div>`,
+      )
+      .join("")}
+    <h2>What you know</h2>
+    <ul class="summary left">
+      <li>${plural(cards.length, "card")} studied, ${mature} well known (reviewed 3+ weeks apart)</li>
+      <li>${lessonsDone} of ${lessons.length} grammar lessons</li>
+      <li>${talksDone} of ${scenarios.length} conversation goals completed</li>
+      <li>${Object.keys(progress.listening).length} of ${passages.length} listening dialogues heard</li>
+      <li>${plural(extras.minePack(progress.custom).items.length, "card")} from your own mistakes</li>
+    </ul>
+  </main>`);
+}
+
 // ---------- grammar ----------
 
 function nextLessonNote() {
@@ -819,6 +1054,7 @@ function lessonView(id, quiz = null) {
   if (quiz.i >= l.quiz.length) {
     const prev = progress.grammar[l.id];
     progress.grammar[l.id] = { done: true, score: Math.max(prev?.score || 0, quiz.correct), total: l.quiz.length, lastDay: today(), t: Date.now() };
+    logMinutes(3);
     save();
     const next = lessons[idx + 1];
     render(`${header(true)}
@@ -916,7 +1152,7 @@ function talkView() {
           f
             ? f.ok
               ? `<p class="fb ok">✓ Sounds natural</p>`
-              : `<div class="fb fix"><p>Better: <strong lang="${esc(lang.code)}">${esc(f.corrected)}</strong> <button class="icon sm" data-say="${esc(f.corrected)}" aria-label="Play correction">🔊</button></p>${f.explanation ? `<p class="small">${esc(f.explanation)}</p>` : ""}</div>`
+              : `<div class="fb fix"><p>Better: <strong lang="${esc(lang.code)}">${esc(f.corrected)}</strong> <button class="icon sm" data-say="${esc(f.corrected)}" aria-label="Play correction">🔊</button></p>${f.explanation ? `<p class="small">${esc(f.explanation)}</p>` : ""}${m.saved ? `<p class="small muted">Added to My mistakes</p>` : ""}</div>`
             : m.pending
               ? `<p class="fb small muted">Checking…</p>`
               : ""
@@ -1042,7 +1278,16 @@ async function sendTalk(text) {
     return talkView();
   }
   mine.feedback = res.feedback || null;
-  if (res.feedback && !res.feedback.ok) T.fixes += 1;
+  if (res.feedback && !res.feedback.ok) {
+    T.fixes += 1;
+    // Each correction becomes a card in "My mistakes".
+    const before = progress.custom;
+    progress.custom = extras.addMistake(progress.custom, { ...res.feedback, original: text });
+    if (progress.custom !== before) {
+      mine.saved = true;
+      save();
+    }
+  }
   T.msgs.push({ role: "assistant", es: res.reply.es, en: res.reply.en });
   if (res.reply.goalReached) T.goal = true;
   talkView();
@@ -1066,13 +1311,14 @@ function doneView() {
   const listened = s?.listen?.recorded;
   const spoken = s?.speak?.i || 0;
   const counted = s && (s.graded > 0 || spoken > 0 || listened || s.talk?.turns > 0);
+  const mins = s ? Math.max(1, Math.round((Date.now() - s.started) / 60000)) : 0;
   if (counted) {
     progress.streak = srs.recordSessionDay(progress.streak, today());
+    logMinutes(mins);
     save();
     syncNow();
   }
   const c = counts();
-  const mins = s ? Math.max(1, Math.round((Date.now() - s.started) / 60000)) : 0;
   const avg = s?.speakScores?.length ? Math.round((s.speakScores.reduce((a, b) => a + b, 0) / s.speakScores.length) * 100) : null;
   render(`${header(true)}
   <main class="done">
@@ -1105,6 +1351,8 @@ $app.addEventListener("click", (e) => {
   else if (t.dataset.go === "settings") settingsView();
   else if (t.dataset.go === "talks") talksView();
   else if (t.dataset.go === "grammar") grammarView();
+  else if (t.dataset.go === "phrasebook") phrasebookView();
+  else if (t.dataset.go === "progress") progressView();
   else if (t.dataset.lesson) lessonView(t.dataset.lesson);
   else if (t.dataset.start) startSession(t.dataset.start);
   else if (t.dataset.say) speakEs(t.dataset.say);
