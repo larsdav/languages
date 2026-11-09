@@ -49,8 +49,23 @@
       "description": "Pharmacy, doctor, lost items, and asking for help.",
       "kind": "phrases",
       "defaultEnabled": true
+    },
+    {
+      "id": "small-talk",
+      "title": "Small talk",
+      "description": "Family, work, travel plans, and opinions: the step toward real conversations.",
+      "kind": "phrases",
+      "defaultEnabled": true
+    },
+    {
+      "id": "florida",
+      "title": "Florida",
+      "description": "Everyday errands, services, and neighbors, with Cuban and Caribbean words you'll hear.",
+      "kind": "phrases",
+      "defaultEnabled": true
     }
   ],
   "listening": "listening.json",
-  "scenarios": "scenarios.json"
+  "scenarios": "scenarios.json",
+  "grammar": "grammar.json"
 }

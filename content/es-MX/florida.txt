@@ -1,0 +1,53 @@
+# Florida pack — everyday Spanish in Florida
+# Spanish in Florida comes from many countries (Cuba, Puerto Rico, Colombia,
+# Venezuela, Mexico and more) and mixes with English. Notes say where a word comes from.
+# Format: Spanish | English | optional note
+
+## Around town
+¿Habla español? | Do you speak Spanish? (formal) | In Miami, many conversations switch between English and Spanish
+¿Dónde puedo parquear? | Where can I park? | Spanglish, common in Florida; the standard word is estacionar
+El parqueo | The parking lot | Cuban and Caribbean Spanish
+La guagua | The bus | Cuban and Puerto Rican Spanish; in Mexico it's el camión
+¿Dónde está la parada de la guagua? | Where is the bus stop? | Cuban and Puerto Rican Spanish
+El supermercado | The supermarket
+Hacer fila | To wait in line
+¿Quién es el último? | Who's last in line? | Ask this to find your place in a line
+¿Me puede ayudar a encontrar…? | Can you help me find…? (formal)
+¿Hacen entregas a domicilio? | Do you deliver to homes?
+
+## Home and errands
+La renta | The rent
+La luz | The electricity; the light | Pagar la luz = pay the electric bill
+Se fue la luz | The power went out
+El aire acondicionado no enfría | The air conditioning isn't cooling
+¿Cuándo puede venir? | When can you come? (formal)
+¿Cuánto cobra por…? | How much do you charge for…? (formal)
+¿Cuánto se demora? | How long does it take? | Caribbean and South American; in Mexico, ¿cuánto se tarda?
+Tengo una cita | I have an appointment
+Vengo a recoger una receta | I'm here to pick up a prescription
+Necesito renovar mi licencia | I need to renew my license
+¿Me manda un mensaje? | Can you text me? (formal)
+Ya regreso | I'll be right back
+
+## Neighbors and greetings
+¿Qué tal, vecino? | How's it going, neighbor? | Vecina to a woman
+¿Qué hay? | What's up?
+¿Qué bolá? | What's up? | Cuban slang
+¿Qué onda? | What's up? | Mexican slang
+¡Qué chévere! | How cool! | Common in Venezuela, Colombia, Puerto Rico and Cuba
+Mi amor | Honey; dear | Friendly in Cuban Spanish, even with strangers
+Mijo | Dear (lit. my son) | Affectionate, used with anyone younger; mija to a woman
+Bienvenido al barrio | Welcome to the neighborhood
+¿Necesita una mano? | Do you need a hand? (formal)
+Gracias por avisarme | Thanks for letting me know
+¡Buen fin de semana! | Have a good weekend!
+
+## Food in Florida
+Un cafecito, por favor | A Cuban coffee, please | A small, sweet espresso
+Un cortadito | An espresso with steamed milk | Cuban
+Una colada | A large Cuban coffee to share | Comes with tiny cups for everyone
+Un sándwich cubano | A Cuban sandwich
+Las croquetas | Croquettes
+Los pastelitos de guayaba | Guava pastries | Cuban bakeries
+Los tostones | Fried green plantains
+La ventanita | The walk-up coffee window | At Miami Cuban cafés

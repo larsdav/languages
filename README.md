@@ -9,8 +9,11 @@ A daily Spanish practice app for travel in Mexico and Florida.
   listening dialogues with questions and transcripts, fill-in-the-blank cards,
   sync between phone and computer, and the food-and-lodging and
   shopping-and-money packs.
-- **Phase 3:** conversation practice in eight travel scenarios with a
-  correction on every message, and the health-and-emergencies pack.
+- **Phase 3:** conversation practice in travel scenarios with a correction
+  on every message, and the health-and-emergencies pack.
+- **Phase 4:** eleven short grammar lessons with quick checks, the small-talk
+  and Florida packs, and three more conversation scenes (family, travel
+  plans, an AC repair call in Orlando). A second language is deferred.
 
 ## Using it
 
@@ -23,6 +26,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **Grammar**: eleven three-minute lessons (gender, ser and estar, present
+  tense, key irregular verbs, questions, gustar, ir a, tú and usted, por and
+  para, a first look at the past), each ending in a three-question check. The
+  home screen suggests the next one.
 - **Listening**: one dialogue at native speed, comprehension questions,
   then the transcript with line-by-line audio.
 - Grade each card **Again / Hard / Good / Easy**; the app schedules it to
@@ -50,7 +57,8 @@ new folder with a `language.json` and one `.txt` file per pack; no code
 changes. Ids come from the Spanish text, so editing a phrase resets its
 progress.
 
-Listening dialogues are in `content/<language>/listening.json`.
+Listening dialogues are in `content/<language>/listening.json` and grammar
+lessons in `content/<language>/grammar.json`.
 
 All phrases still need a check against a dictionary and native-speaker audio.
 

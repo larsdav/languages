@@ -192,3 +192,19 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 4px; border-ra
 .composer { display: flex; gap: 6px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; }
 .composer input { flex: 1; min-width: 0; font: inherit; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 #talkMic.live { background: var(--again); color: #fff; }
+
+/* Phase 4: grammar */
+.next-lesson { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; margin: 4px 0 12px; }
+.lesson .lead { font-size: 1.1rem; }
+.point { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
+.point > p { margin: 0 0 8px; }
+.table-wrap { overflow-x: auto; }
+.point table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+.point th, .point td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.point thead th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+.point tbody th { font-weight: 500; color: var(--muted); white-space: nowrap; }
+.point td { font-weight: 600; }
+.examples { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; }
+.examples li { display: flex; gap: 10px; align-items: center; }
+.examples .es { display: block; font-weight: 600; }
+.examples .en { display: block; color: var(--muted); font-size: 0.9rem; }

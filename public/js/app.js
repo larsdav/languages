@@ -22,6 +22,7 @@ let lang = null; // language metadata
 let packs = {}; // id -> { ...meta, items, byId }
 let passages = []; // listening dialogues
 let scenarios = []; // conversation scenarios
+let lessons = []; // grammar lessons
 let progress = null;
 let session = null;
 // Sign-in and sync. status: checking | on | signin | offline | error
@@ -37,13 +38,14 @@ function defaultProgress() {
     flags: {},
     listening: {},
     talks: {},
+    grammar: {},
     settings: { newPerDay: 12, autoPlay: true, rate: 0.9, voiceURI: null, enabledPacks: {}, t: 0 },
   };
 }
 
 function normalizeProgress(p) {
   const d = defaultProgress();
-  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, talks: p.talks || {}, flags: p.flags || {} };
+  return { ...d, ...p, settings: { ...d.settings, ...p.settings }, listening: p.listening || {}, talks: p.talks || {}, grammar: p.grammar || {}, flags: p.flags || {} };
 }
 
 function load() {
@@ -277,10 +279,12 @@ function homeView() {
     </div>
     <nav class="menu">
       <button class="link" data-go="talks">Conversation</button>
+      <button class="link" data-go="grammar">Grammar</button>
       <button class="link" data-start="listen">Listening</button>
       <button class="link" data-go="packs">Word packs</button>
       <button class="link" data-go="settings">Settings</button>
     </nav>
+    ${nextLessonNote()}
     <p class="muted small">${plural(seen, "card")} studied · best streak ${plural(progress.streak.best || 0, "day")}</p>
     <p class="muted small sync ${account.status}">${syncLine()}</p>
     ${speechSupported() ? "" : `<p class="note warn">This browser cannot speak. Try Safari or Chrome to hear the audio.</p>`}
@@ -747,6 +751,115 @@ function listenView() {
   document.getElementById("quit").onclick = () => doneView();
 }
 
+// ---------- grammar ----------
+
+function nextLessonNote() {
+  const next = lessons.find((l) => !progress.grammar[l.id]?.done);
+  if (!next) return "";
+  return `<button class="next-lesson" data-lesson="${esc(next.id)}"><span class="small muted">Next grammar lesson · about 3 minutes</span><strong>${esc(next.title)}</strong></button>`;
+}
+
+function grammarView() {
+  const rows = lessons
+    .map((l, i) => {
+      const g = progress.grammar[l.id];
+      return `<li><button class="scenario" data-lesson="${esc(l.id)}">
+        <strong>${i + 1}. ${esc(l.title)}${g?.done ? ` <span class="tag done-tag">✓ ${g.score}/${g.total}</span>` : ""}</strong>
+        <span class="small muted">${esc(l.intro)}</span>
+      </button></li>`;
+    })
+    .join("");
+  const done = lessons.filter((l) => progress.grammar[l.id]?.done).length;
+  render(`${header(true)}
+  <main>
+    <h1>Grammar</h1>
+    <p class="muted">Short lessons, each with a three-question check. ${done} of ${lessons.length} done.</p>
+    <ul class="scenarios">${rows}</ul>
+  </main>`);
+}
+
+function exampleList(examples) {
+  return `<ul class="examples">${examples
+    .map(
+      (ex) => `<li><button class="icon sm" data-say="${esc(ex.es)}" aria-label="Play">🔊</button>
+        <span><span class="es" lang="${esc(lang.code)}">${esc(ex.es)}</span><span class="en">${esc(ex.en)}</span></span></li>`,
+    )
+    .join("")}</ul>`;
+}
+
+function tableHtml(t) {
+  return `<div class="table-wrap"><table><thead><tr>${t.head.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${t.rows.map((r) => `<tr>${r.map((c, k) => (k === 0 ? `<th scope="row">${esc(c)}</th>` : `<td lang="${esc(lang.code)}">${esc(c)}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+function lessonView(id, quiz = null) {
+  const l = lessons.find((x) => x.id === id);
+  if (!l) return grammarView();
+  const idx = lessons.indexOf(l);
+  if (!quiz) {
+    render(`${header(true)}
+    <main class="lesson">
+      <p class="small muted">Lesson ${idx + 1} of ${lessons.length}</p>
+      <h1>${esc(l.title)}</h1>
+      <p class="lead">${esc(l.intro)}</p>
+      ${l.points
+        .map(
+          (p) => `<section class="point">
+            ${p.text ? `<p>${esc(p.text)}</p>` : ""}
+            ${p.table ? tableHtml(p.table) : ""}
+            ${p.examples ? exampleList(p.examples) : ""}
+          </section>`,
+        )
+        .join("")}
+      ${l.quiz?.length ? `<button class="primary big" id="startQuiz">Check yourself · ${plural(l.quiz.length, "question")}</button>` : ""}
+    </main>`);
+    document.getElementById("startQuiz")?.addEventListener("click", () => lessonView(id, { i: 0, correct: 0, picked: null }));
+    return;
+  }
+  if (quiz.i >= l.quiz.length) {
+    const prev = progress.grammar[l.id];
+    progress.grammar[l.id] = { done: true, score: Math.max(prev?.score || 0, quiz.correct), total: l.quiz.length, lastDay: today(), t: Date.now() };
+    save();
+    const next = lessons[idx + 1];
+    render(`${header(true)}
+    <main class="done">
+      <h1>${quiz.correct === l.quiz.length ? "¡Perfecto!" : "Lesson done"}</h1>
+      <p class="big-streak"><span class="num">${quiz.correct}/${l.quiz.length}</span> right</p>
+      <p class="muted">${esc(l.title)}</p>
+      <div class="actions">
+        ${next ? `<button class="primary big" data-lesson="${esc(next.id)}">Next lesson<small>${esc(next.title)}</small></button>` : ""}
+        <button class="secondary big" data-lesson="${esc(l.id)}">Review this lesson</button>
+        <button class="link" data-go="grammar">All lessons</button>
+      </div>
+    </main>`);
+    return;
+  }
+  const q = l.quiz[quiz.i];
+  const answered = quiz.picked !== null;
+  render(`${header(true)}
+  <main class="card-wrap">
+    <article class="card quiz">
+      <div class="tags"><span class="tag">${esc(l.title)}</span><span class="tag">Question ${quiz.i + 1} of ${l.quiz.length}</span></div>
+      <p class="question">${esc(q.q)}</p>
+      <div class="options">${q.options
+        .map((o, k) => {
+          const cls = answered ? (k === q.answer ? "right" : k === quiz.picked ? "wrong" : "") : "";
+          return `<button class="option ${cls}" data-opt="${k}" lang="${esc(lang.code)}" ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+        })
+        .join("")}</div>
+      ${answered ? `<p class="verdict ${quiz.picked === q.answer ? "good" : "low"}">${quiz.picked === q.answer ? "¡Correcto!" : "Not quite."}</p><p class="hint">${esc(q.explain || "")}</p>` : ""}
+    </article>
+    ${answered ? `<button class="primary big" id="nextQ">${quiz.i + 1 < l.quiz.length ? "Next question" : "See result"}</button>` : ""}
+  </main>`);
+  $app.querySelectorAll("[data-opt]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const picked = Number(b.dataset.opt);
+      lessonView(id, { ...quiz, picked, correct: quiz.correct + (picked === q.answer ? 1 : 0) });
+    }),
+  );
+  document.getElementById("nextQ")?.addEventListener("click", () => lessonView(id, { i: quiz.i + 1, correct: quiz.correct, picked: null }));
+}
+
 // ---------- conversation ----------
 
 function talksView() {
@@ -991,6 +1104,8 @@ $app.addEventListener("click", (e) => {
   else if (t.dataset.go === "packs") packsView();
   else if (t.dataset.go === "settings") settingsView();
   else if (t.dataset.go === "talks") talksView();
+  else if (t.dataset.go === "grammar") grammarView();
+  else if (t.dataset.lesson) lessonView(t.dataset.lesson);
   else if (t.dataset.start) startSession(t.dataset.start);
   else if (t.dataset.say) speakEs(t.dataset.say);
   else if (t.dataset.slow) speakEs(t.dataset.slow, true);
@@ -1030,6 +1145,7 @@ async function boot() {
       packs[meta.id] = { ...meta, items: loaded[i].items, byId: new Map(loaded[i].items.map((it) => [it.id, it])) };
     });
     if (lang.listening) passages = (await (await fetch(`data/${lang.listening}`)).json()).passages;
+    if (lang.grammar) lessons = (await (await fetch(`data/${lang.grammar}`)).json()).lessons;
     if (lang.scenarios) scenarios = (await (await fetch(`data/${lang.scenarios}`)).json()).scenarios;
     progress = load();
     homeView();

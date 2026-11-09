@@ -72,6 +72,22 @@ export function validateScenarios(scenarios) {
   }
 }
 
+export function validateGrammar(lessons) {
+  const ids = new Set();
+  for (const l of lessons) {
+    if (!l.id || ids.has(l.id)) throw new Error(`grammar: missing or duplicate id ${l.id}`);
+    ids.add(l.id);
+    if (!l.title || !l.intro || !l.points?.length) throw new Error(`grammar ${l.id}: needs title, intro and points`);
+    for (const p of l.points) {
+      if (!p.text && !p.examples && !p.table) throw new Error(`grammar ${l.id}: empty point`);
+      if (p.table && p.table.rows.some((r) => r.length !== p.table.head.length)) throw new Error(`grammar ${l.id}: table row width`);
+    }
+    for (const q of l.quiz || []) {
+      if (!q.q || !(q.answer >= 0 && q.answer < q.options.length)) throw new Error(`grammar ${l.id}: bad question "${q.q}"`);
+    }
+  }
+}
+
 async function main() {
   const languages = [];
   for (const dir of (await readdir(CONTENT, { withFileTypes: true })).filter((d) => d.isDirectory())) {
@@ -98,6 +114,13 @@ async function main() {
       await writeFile(join(OUT, meta.code, "scenarios.json"), JSON.stringify({ scenarios }) + "\n");
       meta.scenarios = `${meta.code}/scenarios.json`;
       console.log(`${meta.code}/scenarios: ${scenarios.length} scenarios`);
+    }
+    if (meta.grammar) {
+      const { lessons } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.grammar), "utf8"));
+      validateGrammar(lessons);
+      await writeFile(join(OUT, meta.code, "grammar.json"), JSON.stringify({ lessons }) + "\n");
+      meta.grammar = `${meta.code}/grammar.json`;
+      console.log(`${meta.code}/grammar: ${lessons.length} lessons`);
     }
     languages.push({ ...meta, packs });
   }

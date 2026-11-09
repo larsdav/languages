@@ -108,3 +108,18 @@ test("conversation history syncs like other progress", () => {
   assert.equal(m.talks.taxi.count, 2);
   assert.ok(m.talks.hotel);
 });
+
+test("grammar lessons are well formed", async () => {
+  const { validateGrammar } = await import("../scripts/build-data.mjs");
+  const { lessons } = JSON.parse(readFileSync(new URL("../content/es-MX/grammar.json", import.meta.url)));
+  assert.ok(lessons.length >= 10);
+  validateGrammar(lessons);
+  assert.throws(() => validateGrammar([{ id: "x", title: "t", intro: "i", points: [{ table: { head: ["a", "b"], rows: [["1"]] } }] }]), /table row width/);
+});
+
+test("small talk and Florida packs parse", () => {
+  for (const id of ["small-talk", "florida"]) {
+    const items = parsePack(readFileSync(new URL(`../content/es-MX/${id}.txt`, import.meta.url), "utf8"), id);
+    assert.ok(items.length >= 40, id);
+  }
+});

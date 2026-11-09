@@ -63,10 +63,29 @@
           "defaultEnabled": true,
           "file": "es-MX/health-emergencies.json",
           "count": 45
+        },
+        {
+          "id": "small-talk",
+          "title": "Small talk",
+          "description": "Family, work, travel plans, and opinions: the step toward real conversations.",
+          "kind": "phrases",
+          "defaultEnabled": true,
+          "file": "es-MX/small-talk.json",
+          "count": 49
+        },
+        {
+          "id": "florida",
+          "title": "Florida",
+          "description": "Everyday errands, services, and neighbors, with Cuban and Caribbean words you'll hear.",
+          "kind": "phrases",
+          "defaultEnabled": true,
+          "file": "es-MX/florida.json",
+          "count": 41
         }
       ],
       "listening": "es-MX/listening.json",
-      "scenarios": "es-MX/scenarios.json"
+      "scenarios": "es-MX/scenarios.json",
+      "grammar": "es-MX/grammar.json"
     }
   ]
 }
