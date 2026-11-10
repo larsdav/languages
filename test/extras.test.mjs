@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as extras from "../public/js/extras.js";
 import { itemId } from "../scripts/build-data.mjs";
 import { mergeProgress } from "../public/js/merge.js";
-import { localDayNumber, needsReminder, reminderEmail, runNightly, emailKey } from "../src/nightly.js";
+import { localDayNumber, localHour, latestPracticed, reminderHourOf, needsReminder, reminderEmail, runNightly, emailKey } from "../src/nightly.js";
 import * as srs from "../public/js/srs.js";
 
 test("the app and the build agree on item ids", () => {
@@ -124,4 +124,86 @@ test("nightly: backs up, prunes old backups, and reminds only those who haven't 
   const aKeys = [...r2.keys()].filter((k) => k.includes(`/${aKey}/`));
   assert.equal(aKeys.length, 30, "keeps the last 30 backups");
   assert.ok(aKeys.some((k) => k.endsWith("2026-11-10.json")));
+});
+
+test("streak: one missed day a week is forgiven", () => {
+  let s = { count: 0, lastDay: null, best: 0 };
+  for (const d of [100, 101, 102]) s = srs.recordSessionDay(s, d);
+  assert.equal(s.count, 3);
+  // day 103 missed: on day 104 the streak is held by the grace day
+  assert.equal(srs.currentStreak(s, 103), 3);
+  assert.equal(srs.streakOnGrace(s, 103), false);
+  assert.equal(srs.streakOnGrace(s, 104), true);
+  assert.equal(srs.currentStreak(s, 104), 3);
+  assert.equal(srs.currentStreak(s, 105), 0, "two missed days end it");
+  s = srs.recordSessionDay(s, 104);
+  assert.deepEqual(s, { count: 4, lastDay: 104, best: 4, graceDay: 103 });
+  // a second miss inside the week is not forgiven
+  assert.equal(srs.streakOnGrace(s, 106), false);
+  assert.equal(srs.currentStreak(s, 106), 0);
+  assert.equal(srs.recordSessionDay(s, 106).count, 1);
+  assert.equal(srs.recordSessionDay(s, 106).graceDay, 103, "the grace day used is remembered across a reset");
+  // a week later it is available again
+  for (const d of [105, 106, 107, 108, 109, 110]) s = srs.recordSessionDay(s, d);
+  assert.equal(s.count, 10);
+  assert.equal(srs.streakOnGrace(s, 112), true);
+  assert.equal(srs.recordSessionDay(s, 112).count, 11);
+  // nothing to forgive without a streak
+  assert.equal(srs.streakOnGrace({ count: 0, lastDay: 98, best: 0 }, 100), false);
+  assert.equal(srs.streakOnGrace(null, 100), false);
+});
+
+test("reminder: the grace day says it is the last chance; the language is named", () => {
+  const mail = reminderEmail({ from: "a@example.com", to: "b@example.com", progress: { streak: { lastDay: 98, count: 6 } }, appUrl: "https://x", today: 100, language: "French" });
+  assert.equal(mail.subject, "Last day to keep your 6-day French streak");
+  assert.match(mail.body, /grace day/);
+  assert.match(mail.raw, /^From: French Practice <a@example\.com>/);
+  assert.equal(reminderEmail({ from: "a@example.com", to: "b", progress: { streak: { lastDay: 90, count: 6 } }, appUrl: "x", today: 100 }).subject, "Time for a little Spanish");
+});
+
+test("hourly job: each person's reminder hour, every language, one email a day", async () => {
+  const tz = "America/Chicago";
+  assert.equal(localHour(new Date(Date.UTC(2026, 10, 10, 1)), tz), 19);
+  assert.equal(localHour(new Date(Date.UTC(2026, 6, 10, 5)), tz), 0);
+  assert.equal(reminderHourOf({ settings: { reminderHour: 7 } }), 7);
+  assert.equal(reminderHourOf({ settings: { reminderHour: 99 } }), 19);
+  assert.equal(reminderHourOf(null), 19);
+  const es = { lang: "es-MX", name: "Spanish", progress: { streak: { lastDay: 50, count: 2 }, settings: { t: 1 } } };
+  const fr = { lang: "fr-FR", name: "French", progress: { streak: { lastDay: 60, count: 5 }, settings: { t: 9, reminderHour: 7 } } };
+  assert.equal(latestPracticed([es, fr, { lang: "de-DE", name: "German", progress: null }]).name, "French");
+  assert.equal(latestPracticed([{ lang: "x", progress: null }]), null);
+
+  const at7pm = new Date(Date.UTC(2026, 10, 10, 1)), at7am = new Date(Date.UTC(2026, 10, 9, 13)), day = localDayNumber(at7pm, tz);
+  const langs = [{ code: "es-MX", name: "Spanish" }, { code: "fr-FR", name: "French" }];
+  const stores = {
+    // default hour (7 pm), Spanish only
+    "a@x.com": { "es-MX": { streak: { lastDay: day - 1, count: 3 }, cards: {} } },
+    // chose 7 am; French is the language in use
+    "b@x.com": { "es-MX": { streak: { lastDay: day - 30, count: 1 }, cards: {} }, "fr-FR": { streak: { lastDay: day - 1, count: 8 }, settings: { reminderHour: 7, t: 5 }, cards: {} } },
+    // practiced French today: no reminder for Spanish either
+    "c@x.com": { "es-MX": { streak: { lastDay: day - 1, count: 4 }, cards: {} }, "fr-FR": { streak: { lastDay: day, count: 1 }, cards: {} } },
+  };
+  const r2 = new Map(), sent = [];
+  const env = {
+    ACCESS_EMAILS: "a@x.com, b@x.com, c@x.com", TIME_ZONE: tz, EMAIL_FROM: "lang@example.com", APP_URL: "https://app",
+    PROGRESS: { idFromName: (n) => n, get: (id) => ({ get: async (lang) => stores[id]?.[lang] || null }) },
+    DATA: { put: async (k, v) => r2.set(k, v), list: async ({ prefix }) => ({ objects: [...r2.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }), delete: async (keys) => keys.forEach((k) => r2.delete(k)) },
+    EMAIL: { send: async (m) => sent.push(m) },
+    TEST_EMAIL_MESSAGE: class { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } },
+  };
+  // 7 pm Central (01:00 UTC): the daily backup of every language, and the 7 pm reminders
+  let res = await runNightly(env, at7pm, langs);
+  assert.deepEqual(res.map((r) => [r.backedUp, r.reminded]), [[true, true], [true, false], [true, false]]);
+  assert.deepEqual(sent.map((m) => m.to), ["a@x.com"]);
+  assert.equal([...r2.keys()].length, 5, "one backup per person per language with progress");
+  assert.ok([...r2.keys()].some((k) => k.includes("/fr-FR/2026-11-10.json")));
+  // 7 am Central: only the person who chose it, about the language they use; no backups at this hour
+  sent.length = 0;
+  res = await runNightly(env, at7am, langs);
+  assert.deepEqual(res.map((r) => [r.backedUp, r.reminded]), [[false, false], [false, true], [false, false]]);
+  assert.match(sent[0].raw, /Subject: Keep your 8-day French streak going/);
+  // any other hour: nothing
+  sent.length = 0;
+  await runNightly(env, new Date(Date.UTC(2026, 10, 9, 16)), langs);
+  assert.equal(sent.length, 0);
 });

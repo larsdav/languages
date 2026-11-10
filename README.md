@@ -106,10 +106,13 @@ voice (about $0.03 per 1,000 characters), stored in the `languages-data` R2
 bucket, and cached by the browser for offline use. `TTS_DAILY_LIMIT` caps new
 generations per day.
 
-A cron trigger runs nightly at 01:00 UTC (7 or 8 pm Central): it backs up each
-allowed user's progress to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
-kept) and emails a reminder through Cloudflare Email Routing to anyone who
-hasn't practiced that day, unless they turned reminders off. The sender is
+A cron trigger runs every hour. At 01:00 UTC it backs up each allowed user's
+progress in every language to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
+kept). Every hour it emails a reminder through Cloudflare Email Routing to the
+people who chose that hour (Settings → Daily reminder; 7 pm in `TIME_ZONE` by
+default) and haven't practiced any language that day, unless they turned
+reminders off. One missed day a week is forgiven (a grace day): the streak
+carries on if you practice the day after, and that day's reminder says so. The sender is
 `EMAIL_FROM`; each recipient must be a verified destination address in Email
 Routing.
 

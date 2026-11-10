@@ -3,7 +3,7 @@ import { FILES } from "../dist/assets.js";
 import { mergeInto, loadProgress, takeCall, MAX_BODY_CHARS } from "./store.js";
 import { accessEmail, sameOrigin } from "./access.js";
 import { chatTurn, cleanHistory } from "./chat.js";
-import { runNightly, sendReminder, localDayNumber } from "./nightly.js";
+import { runNightly, sendReminder, localDayNumber, latestPracticed } from "./nightly.js";
 
 const STT_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const MAX_AUDIO_BYTES = 1_500_000; // about 30 seconds of compressed speech
@@ -57,6 +57,12 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
+// The app's languages as the hourly job needs them: the code, and a short name for emails ("Spanish (Mexico)" -> "Spanish").
+function appLanguages() {
+  const all = JSON.parse(FILES["/data/languages.json"].body).languages;
+  return all.map((l) => ({ code: l.code, name: String(l.name || l.code).replace(/\s*\(.*\)\s*$/, "") }));
+}
+
 async function user(request, env) {
   // Local development only: wrangler dev with DEV_USER in .dev.vars.
   if (env.DEV_USER && new URL(request.url).hostname === "localhost") return env.DEV_USER;
@@ -98,7 +104,10 @@ async function api(request, env, url) {
     if (!env.EMAIL || !env.EMAIL_FROM) return json({ error: "email not set up" }, 501);
     const today = localDayNumber(new Date(), env.TIME_ZONE || "America/Chicago");
     try {
-      await sendReminder(env, email, await store.get("es-MX"), today);
+      const list = [];
+      for (const l of appLanguages()) list.push({ lang: l.code, name: l.name, progress: await store.get(l.code) });
+      const pick = latestPracticed(list) || { progress: null, name: appLanguages()[0].name };
+      await sendReminder(env, email, pick.progress, today, pick.name);
       return json({ sent: true, to: email });
     } catch (err) {
       console.error("reminder-test", err?.message);
@@ -192,7 +201,7 @@ function staticFile(url, method) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runNightly(env, new Date(controller.scheduledTime)));
+    ctx.waitUntil(runNightly(env, new Date(controller.scheduledTime), appLanguages()));
   },
 
   async fetch(request, env) {

@@ -1,7 +1,29 @@
-// The nightly job: back up everyone's progress to R2, and email a reminder
-// to anyone who hasn't practiced today (unless they turned reminders off).
+// The hourly job. Once a day (01:00 UTC) it backs up everyone's progress in every language to R2. Every hour it
+// emails a reminder to the people whose chosen reminder hour this is, if they haven't practiced any language today
+// (unless they turned reminders off).
+import { currentStreak, streakOnGrace } from "../public/js/srs.js";
 
 const BACKUP_DAYS = 30;
+export const BACKUP_UTC_HOUR = 1;
+export const DEFAULT_REMINDER_HOUR = 19; // 7 pm in TIME_ZONE
+
+export function localHour(date, timeZone) {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(date)) % 24;
+}
+
+// Of a person's progress in each language ([{ lang, name, progress }]), the one practiced most recently:
+// its settings (reminders on or off, the hour) and streak are the ones the reminder goes by.
+export function latestPracticed(list) {
+  const have = list.filter((x) => x.progress);
+  if (!have.length) return null;
+  const day = (x) => x.progress.streak?.lastDay ?? -1;
+  const set = (x) => x.progress.settings?.t || 0;
+  return have.reduce((a, b) => (day(b) > day(a) || (day(b) === day(a) && set(b) > set(a)) ? b : a));
+}
+export const reminderHourOf = (progress) => {
+  const h = progress?.settings?.reminderHour;
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : DEFAULT_REMINDER_HOUR;
+};
 
 // Day number in the learner's time zone, matching the app's dayNumber().
 export function localDayNumber(date, timeZone) {
@@ -24,13 +46,16 @@ export function needsReminder(progress, today) {
   return progress.streak?.lastDay !== today;
 }
 
-export function reminderEmail({ from, to, progress, appUrl, today }) {
-  const streak = progress?.streak?.lastDay === today - 1 ? progress.streak.count : 0;
-  const subject = streak > 0 ? `Keep your ${streak}-day Spanish streak going` : "Time for a little Spanish";
+export function reminderEmail({ from, to, progress, appUrl, today, language = "Spanish" }) {
+  const streak = currentStreak(progress?.streak, today);
+  const grace = streakOnGrace(progress?.streak, today); // missed yesterday: today is the last chance
+  const subject = grace ? `Last day to keep your ${streak}-day ${language} streak` : streak > 0 ? `Keep your ${streak}-day ${language} streak going` : `Time for a little ${language}`;
   const body = [
-    streak > 0
-      ? `You're on a ${streak}-day streak and haven't practiced yet today.`
-      : "You haven't practiced Spanish yet today.",
+    grace
+      ? `You missed yesterday, so today is your grace day: practice today and your ${streak}-day streak carries on.`
+      : streak > 0
+        ? `You're on a ${streak}-day streak and haven't practiced yet today.`
+        : `You haven't practiced ${language} yet today.`,
     "",
     "A short day takes about 8 minutes and keeps the streak alive:",
     appUrl,
@@ -39,7 +64,7 @@ export function reminderEmail({ from, to, progress, appUrl, today }) {
     "",
     "(Turn these reminders off in the app under Settings.)",
   ].join("\r\n");
-  return { subject, body, raw: buildMime({ from, to, subject, body }) };
+  return { subject, body, raw: buildMime({ from, to, subject, body, name: `${language} Practice` }) };
 }
 
 function encodeHeader(s) {
@@ -47,11 +72,11 @@ function encodeHeader(s) {
   return /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${btoa(String.fromCharCode(...new TextEncoder().encode(s)))}?=`;
 }
 
-export function buildMime({ from, to, subject, body }) {
+export function buildMime({ from, to, subject, body, name = "Spanish Practice" }) {
   const id = `<${crypto.randomUUID()}@${from.split("@")[1]}>`;
   const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(body))).replace(/.{76}/g, "$&\r\n");
   return [
-    `From: Spanish Practice <${from}>`,
+    `From: ${name.replace(/[^\w ]/g, "")} <${from}>`,
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     `Message-ID: ${id}`,
@@ -64,9 +89,9 @@ export function buildMime({ from, to, subject, body }) {
   ].join("\r\n");
 }
 
-export async function sendReminder(env, to, progress, today) {
+export async function sendReminder(env, to, progress, today, language) {
   const from = env.EMAIL_FROM;
-  const mail = reminderEmail({ from, to, progress, appUrl: env.APP_URL, today });
+  const mail = reminderEmail({ from, to, progress, appUrl: env.APP_URL, today, language });
   // Loaded lazily so the rest of this file can be tested outside Workers.
   const EmailMessage = env.TEST_EMAIL_MESSAGE || (await import("cloudflare:email")).EmailMessage;
   await env.EMAIL.send(new EmailMessage(from, to, mail.raw));
@@ -87,26 +112,36 @@ async function backup(env, email, lang, progress, dateStr) {
   if (old.length) await env.DATA.delete(old);
 }
 
-export async function runNightly(env, now = new Date()) {
+// langs: [{ code, name }] (the worker passes the app's languages). "name" is how the email calls the language.
+export async function runNightly(env, now = new Date(), langs = [{ code: "es-MX", name: "Spanish" }]) {
   const emails = String(env.ACCESS_EMAILS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   const tz = env.TIME_ZONE || "America/Chicago";
   const today = localDayNumber(now, tz);
+  const hour = localHour(now, tz);
+  const backupNow = now.getUTCHours() === BACKUP_UTC_HOUR;
   const dateStr = now.toISOString().slice(0, 10);
   const results = [];
   for (const email of emails) {
     const store = env.PROGRESS.get(env.PROGRESS.idFromName(email));
-    const progress = await store.get("es-MX");
     const r = { email, backedUp: false, reminded: false };
     try {
-      if (progress) {
-        await backup(env, email, "es-MX", progress, dateStr);
-        r.backedUp = true;
+      const list = [];
+      for (const l of langs) list.push({ lang: l.code, name: l.name, progress: await store.get(l.code) });
+      if (backupNow) {
+        for (const x of list) {
+          if (!x.progress) continue;
+          await backup(env, email, x.lang, x.progress, dateStr);
+          r.backedUp = true;
+        }
       }
-      if (env.EMAIL && env.EMAIL_FROM && needsReminder(progress, today)) {
-        await sendReminder(env, email, progress, today);
+      // One reminder a day at most, whatever the number of languages: none if any of them was practiced today.
+      const pick = latestPracticed(list);
+      const practicedToday = list.some((x) => x.progress?.streak?.lastDay === today);
+      if (env.EMAIL && env.EMAIL_FROM && pick && !practicedToday && hour === reminderHourOf(pick.progress) && needsReminder(pick.progress, today)) {
+        await sendReminder(env, email, pick.progress, today, pick.name);
         r.reminded = true;
       }
     } catch (err) {
@@ -115,6 +150,6 @@ export async function runNightly(env, now = new Date()) {
     }
     results.push(r);
   }
-  console.log("nightly", JSON.stringify(results.map(({ backedUp, reminded, error }) => ({ backedUp, reminded, error }))));
+  if (backupNow || results.some((r) => r.reminded || r.error)) console.log("nightly", JSON.stringify(results.map(({ backedUp, reminded, error }) => ({ backedUp, reminded, error }))));
   return results;
 }

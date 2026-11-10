@@ -13,7 +13,8 @@
   // which must be a verified destination in Cloudflare Email Routing.
   "send_email": [{ "name": "EMAIL" }],
   // Nightly backups and reminders: 01:00 UTC is 7 pm (winter) or 8 pm (summer) Central.
-  "triggers": { "crons": ["0 1 * * *"] },
+  // Hourly: each person picks the hour of their reminder; the daily backup runs at 01:00 UTC.
+  "triggers": { "crons": ["0 * * * *"] },
   "durable_objects": { "bindings": [{ "name": "PROGRESS", "class_name": "ProgressStore" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProgressStore"] }],
   "vars": {
