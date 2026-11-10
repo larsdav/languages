@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { FILES } from "../dist/assets.js";
 import { mergeProgress } from "../public/js/merge.js";
-import { accessEmail } from "./access.js";
+import { accessEmail, sameOrigin } from "./access.js";
 import { chatTurn, cleanHistory } from "./chat.js";
 import { runNightly, sendReminder, localDayNumber } from "./nightly.js";
 
@@ -35,8 +35,23 @@ export class ProgressStore extends DurableObject {
   }
 }
 
+// Sent with every reply. Scripts, styles, audio and requests only from this site; no framing.
+// Inline style attributes are allowed (the progress bars use them); inline scripts are not.
+const CSP = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "media-src 'self' blob:",
+  "connect-src 'self'", "manifest-src 'self'", "worker-src 'self'", "font-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join("; ");
+const SECURITY_HEADERS = {
+  "content-security-policy": CSP,
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "same-origin",
+  "strict-transport-security": "max-age=31536000",
+  "permissions-policy": "microphone=(self), camera=(), geolocation=()",
+};
+
 const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...SECURITY_HEADERS } });
 
 function toBase64(bytes) {
   let s = "";
@@ -53,6 +68,7 @@ async function user(request, env) {
 async function api(request, env, url) {
   const email = await user(request, env);
   if (!email) return json({ error: "sign-in required" }, 401);
+  if (request.method !== "GET" && request.method !== "HEAD" && !sameOrigin(request, url)) return json({ error: "request did not come from this app" }, 403);
   const store = env.PROGRESS.get(env.PROGRESS.idFromName(email));
 
   if (url.pathname === "/api/me") return json({ email });
@@ -65,7 +81,7 @@ async function api(request, env, url) {
     if (!TTS_VOICES.includes(voice)) return json({ error: "bad voice" }, 400);
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     const key = `tts/${voice}/${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}.mp3`;
-    const audioHeaders = { "content-type": "audio/mpeg", "cache-control": "private, max-age=31536000, immutable" };
+    const audioHeaders = { "content-type": "audio/mpeg", "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff" };
     const cached = await env.DATA.get(key);
     if (cached) return new Response(cached.body, { headers: audioHeaders });
     const day = new Date().toISOString().slice(0, 10);
@@ -168,9 +184,7 @@ function staticFile(url, method) {
     headers: {
       "content-type": f.type,
       "cache-control": f.type.startsWith("image/") ? "public, max-age=86400" : "no-cache",
-      "x-content-type-options": "nosniff",
-      "referrer-policy": "same-origin",
-      "permissions-policy": "microphone=(self)",
+      ...SECURITY_HEADERS,
     },
   });
 }

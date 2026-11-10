@@ -78,7 +78,9 @@ A first review pass and what still needs a native speaker are in
 
 The `/api/*` routes (sync and speech-to-text) only answer requests carrying a
 valid Cloudflare Access token for `ACCESS_TEAM_DOMAIN` whose email is in the
-`ACCESS_EMAILS` secret (and whose audience matches `ACCESS_AUD`, if set).
+`ACCESS_EMAILS` secret and whose audience matches `ACCESS_AUD` (the Access application's AUD tag, a variable in
+`wrangler.jsonc`; without it the API refuses everyone). Requests that change something must also come from the app's
+own pages (same `Origin`), and every reply carries a Content-Security-Policy and the other security headers.
 Without Access in front of the app they return 401, and the app falls back to
 on-device progress and self-checked speaking.
 

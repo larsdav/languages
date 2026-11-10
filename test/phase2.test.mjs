@@ -6,7 +6,7 @@ import { compareSpeech, normalize } from "../public/js/compare.js";
 import { clozeWord } from "../public/js/cloze.js";
 import * as srs from "../public/js/srs.js";
 import { validateListening } from "../scripts/build-data.mjs";
-import { accessEmail, _resetCertCache } from "../src/access.js";
+import { accessEmail, sameOrigin, _resetCertCache } from "../src/access.js";
 
 // ----- sync merge -----
 
@@ -121,4 +121,17 @@ test("Access sign-in: accepts a valid token and rejects bad ones", async () => {
   assert.equal(await accessEmail(req(tampered.join(".")), env, { fetcher, now }), null);
   assert.equal(await accessEmail(new Request("https://x/api/me"), env, { fetcher, now }), null);
   assert.equal(await accessEmail(req(await makeToken(good, { keyPair })), { ...env, ACCESS_EMAILS: "" }, { fetcher, now }), null);
+  // without the app's audience tag configured nobody gets in (a token for another app on the team would otherwise pass)
+  assert.equal(await accessEmail(req(await makeToken(good, { keyPair })), { ...env, ACCESS_AUD: "" }, { fetcher, now }), null);
+  assert.equal(await accessEmail(req(await makeToken({ ...good, aud: undefined }, { keyPair })), env, { fetcher, now }), null);
+});
+
+test("writes must come from the app's own pages", async () => {
+  const url = new URL("https://app.example/api/progress");
+  const req = (headers) => new Request(url, { method: "PUT", headers });
+  assert.equal(sameOrigin(req({ origin: "https://app.example" }), url), true);
+  assert.equal(sameOrigin(req({ origin: "https://evil.example" }), url), false);
+  assert.equal(sameOrigin(req({ "sec-fetch-site": "same-origin" }), url), true);
+  assert.equal(sameOrigin(req({ "sec-fetch-site": "cross-site" }), url), false);
+  assert.equal(sameOrigin(req({}), url), false);
 });

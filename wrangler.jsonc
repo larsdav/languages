@@ -18,6 +18,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProgressStore"] }],
   "vars": {
     "ACCESS_TEAM_DOMAIN": "therealdavidlarsen.cloudflareaccess.com",
+    // Audience (AUD) tag of the Access application "languages - Cloudflare Workers"; tokens for any other app are refused. Not a secret.
+    "ACCESS_AUD": "573b6471ae27aa2b12109ef15b75292a0a972efebc553495e50ce6e20e82548a",
     "STT_DAILY_LIMIT": "400",
     "CHAT_DAILY_LIMIT": "150",
     "CHAT_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",

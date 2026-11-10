@@ -1399,7 +1399,8 @@ async function boot() {
     homeView();
     connect();
   } catch (err) {
-    $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" onclick="location.reload()">Try again</button></main>`;
+    $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" id="retryLoad">Try again</button></main>`;
+    document.getElementById("retryLoad").addEventListener("click", () => location.reload()); // no inline handler: the page's CSP forbids them
   }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
