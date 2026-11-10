@@ -54,6 +54,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Durable Object keyed by your sign-in email. Each card keeps the newest
   review from any device.
 - On a phone, use "Add to Home Screen" to get an app icon; it works offline.
+  The server checks what a device sends before keeping it (only the app's own
+  fields, each record small; `src/store.js`), and progress too big for one
+  stored value (about 2 MB) is kept in parts, so a long history can't make
+  sync fail.
 
 ## Content
 

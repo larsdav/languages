@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { FILES } from "../dist/assets.js";
-import { mergeProgress } from "../public/js/merge.js";
+import { mergeInto, loadProgress, takeCall, MAX_BODY_CHARS } from "./store.js";
 import { accessEmail, sameOrigin } from "./access.js";
 import { chatTurn, cleanHistory } from "./chat.js";
 import { runNightly, sendReminder, localDayNumber } from "./nightly.js";
@@ -12,26 +12,24 @@ const TTS_MODEL = "@cf/deepgram/aura-2-es";
 export const TTS_VOICES = ["aquila", "selena", "estrella", "javier", "sirio", "nestor", "carina", "celeste", "alvaro", "diana"];
 const MAX_TTS_CHARS = 300;
 
-// One store per signed-in person, holding progress for each language.
+// One store per signed-in person, holding progress for each language (see src/store.js).
 export class ProgressStore extends DurableObject {
+  // Returns the merged progress, null when what was sent isn't progress, or { tooLarge: true }.
   async merge(lang, incoming) {
-    const key = `progress:${lang}`;
-    const merged = mergeProgress((await this.ctx.storage.get(key)) || null, incoming);
-    if (merged) await this.ctx.storage.put(key, merged);
-    return merged;
+    try {
+      return await mergeInto(this.ctx.storage, lang, incoming);
+    } catch (err) {
+      if (err instanceof RangeError) return { tooLarge: true };
+      throw err;
+    }
   }
 
   async get(lang) {
-    return (await this.ctx.storage.get(`progress:${lang}`)) || null;
+    return loadProgress(this.ctx.storage, lang);
   }
 
-  // Counts paid calls per kind per day so a bug cannot run up a bill.
   async takeCall(kind, day, limit) {
-    const key = `${kind}:${day}`;
-    const used = (await this.ctx.storage.get(key)) || 0;
-    if (used >= limit) return false;
-    await this.ctx.storage.put(key, used + 1);
-    return true;
+    return takeCall(this.ctx.storage, kind, day, limit);
   }
 }
 
@@ -114,7 +112,7 @@ async function api(request, env, url) {
     if (request.method === "GET") return json({ progress: await store.get(lang) });
     if (request.method === "PUT") {
       const text = await request.text();
-      if (text.length > 5_000_000) return json({ error: "too large" }, 413);
+      if (text.length > MAX_BODY_CHARS) return json({ error: "too large" }, 413);
       let body;
       try {
         body = JSON.parse(text);
@@ -122,7 +120,10 @@ async function api(request, env, url) {
         return json({ error: "bad json" }, 400);
       }
       if (!body?.progress?.cards) return json({ error: "missing progress" }, 400);
-      return json({ progress: await store.merge(lang, body.progress) });
+      const merged = await store.merge(lang, body.progress);
+      if (!merged) return json({ error: "missing progress" }, 400);
+      if (merged.tooLarge) return json({ error: "too large" }, 413);
+      return json({ progress: merged });
     }
     return json({ error: "method not allowed" }, 405);
   }
