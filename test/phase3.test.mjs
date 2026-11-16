@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatTurn, cleanHistory, readJson, partnerSystemPrompt, correctionPrompt } from "../src/chat.js";
+import { chatTurn, cleanHistory, readJson, partnerSystemPrompt, replySchema, correctionPrompt } from "../src/chat.js";
 import { validateScenarios, validateNeeds, parsePack } from "../scripts/build-data.mjs";
 import { mergeProgress } from "../public/js/merge.js";
 
@@ -133,4 +133,17 @@ test("every scene and dialogue names content it builds on", () => {
   assert.throws(() => validateNeeds([{ id: "x", needs: "food-lodging/Nope" }], packItems, "scenario"));
   assert.throws(() => validateNeeds([{ id: "x" }], packItems, "scenario"));
   assert.equal(scenarios[0].needs, "essentials", "the first scene uses only the first pack");
+});
+
+test("the partner speaks to the learner's level", async () => {
+  assert.match(partnerSystemPrompt(taqueria, 1), /absolute beginner/);
+  assert.match(partnerSystemPrompt(taqueria, 1), /suggestions/);
+  assert.match(partnerSystemPrompt(taqueria), /A1 to A2/);
+  assert.match(partnerSystemPrompt(taqueria, 3), /A2 to B1/);
+  assert.ok(replySchema(1).required.includes("suggestions"));
+  assert.ok(!replySchema(2).properties.suggestions);
+  const AI = { run: async (_m, input) => (input.response_format.json_schema.properties.goal_reached ? { response: { es: "¿Qué quiere?", en: "What would you like?", goal_reached: false, suggestions: [{ es: "Dos tacos, por favor", en: "Two tacos, please" }, { es: "" }, null] } } : { response: { ok: true, corrected: "Hola", explanation: "", english: "Hello" } }) };
+  const out = await chatTurn({ AI }, taqueria, [{ role: "user", es: "Hola" }], 1);
+  assert.deepEqual(out.reply.suggestions, [{ es: "Dos tacos, por favor", en: "Two tacos, please" }]);
+  assert.equal((await chatTurn({ AI }, taqueria, [{ role: "user", es: "Hola" }])).reply.suggestions, undefined);
 });

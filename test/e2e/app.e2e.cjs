@@ -34,13 +34,24 @@ const SHOTS = process.env.E2E_SHOTS || "";
   // Home shows the trip; a short session works.
   await p.click("[data-go=home]");
   assert.match(await p.textContent(".note.trip"), /Trip to Mexico in (19|20) days/);
+  assert.match(await p.textContent("main"), /Level: Beginner/);
   await p.click("[data-start=short]");
-  while (await p.$("#reveal")) {
+  // A new phrase is taught (both sides shown) before it is asked.
+  await p.waitForSelector("#gotIt");
+  assert.match(await p.textContent(".card.learn"), /Hello/);
+  let taught = 0;
+  while ((await p.$("#reveal")) || (await p.$("#gotIt"))) {
     const tag = await p.textContent(".card .tags");
     assert.ok(!/Florida|Small talk/.test(tag), `trip mode should focus on Mexico packs, got ${tag}`);
+    if (await p.$("#gotIt")) {
+      taught += 1;
+      await p.click("#gotIt");
+      continue;
+    }
     await p.click("#reveal");
     await p.click('[data-grade="2"]');
   }
+  assert.equal(taught, 3, "a short day teaches three new cards");
   while (await p.$("#next")) await p.click("#next");
   await p.waitForSelector(".done");
   step("short session with trip focus");
@@ -53,6 +64,7 @@ const SHOTS = process.env.E2E_SHOTS || "";
   await p.fill("#talkInput", "Yo quiero dos taco");
   await p.click("#send");
   await p.waitForSelector("text=Added to My mistakes");
+  assert.match(await p.textContent(".suggest"), /No, gracias/, "beginners get suggested replies");
   await p.click("#endTalk");
   await p.click("[data-go=home]");
   await p.click("[data-go=packs]");

@@ -30,6 +30,15 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **Levels**: Beginner, Intermediate and Advanced, shown on the home screen.
+  The level rises on its own as you come to know cards well (100 forward
+  cards at a four-day interval, then 350) and can be fixed in Settings.
+  Beginner: at most 8 new cards a day, dialogues played slowly with the
+  Spanish text to read along, and a conversation partner who keeps to one
+  short sentence and suggests replies you can tap. Intermediate: slow
+  dialogues without the text. Advanced: native speed and fuller conversations.
+- **Taught before asked**: a new phrase is first shown with its meaning and
+  audio ("Got it"), then comes back as a question a few cards later.
 - **Lesson order**: new phrases come from one pack at a time (Essentials
   first, then down the Word packs list, or the trip's packs in trip mode),
   mixed with core words. A conversation scene or listening dialogue is only

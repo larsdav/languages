@@ -140,3 +140,20 @@ export function searchPhrases(packList, query, limit = 60) {
   }
   return out.sort((a, b) => a.rank - b.rank || a.es.length - b.es.length).slice(0, limit);
 }
+
+// Difficulty follows what the learner actually knows: forward cards that
+// have reached a four-day interval. A level can also be fixed in Settings.
+export const LEVELS = [
+  { n: 1, name: "Beginner", until: 100 },
+  { n: 2, name: "Intermediate", until: 350 },
+  { n: 3, name: "Advanced", until: null },
+];
+// Beginners meet at most this many new cards a day, whatever the setting.
+export const BEGINNER_NEW = 8;
+
+export function levelFor(cards, override) {
+  const known = Object.entries(cards).filter(([k, c]) => k.endsWith(":f") && c.interval >= 4).length;
+  const auto = LEVELS.find((l) => l.until === null || known < l.until);
+  const level = LEVELS.find((l) => l.n === Number(override)) || auto;
+  return { n: level.n, name: level.name, known, fixed: level !== auto || Number(override) === auto.n, toNext: level.until === null ? null : Math.max(0, level.until - known) };
+}

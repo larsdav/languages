@@ -155,3 +155,15 @@ test("scenes wait until their phrases have been studied", () => {
   assert.equal(extras.pickReady(scenes, { hello: { t: 5 } }, packsById, cards).id, "hotel");
   assert.equal(extras.pickReady(scenes, {}, packsById, {}), undefined);
 });
+
+test("the level follows how many cards are known well", () => {
+  const cards = (n) => Object.fromEntries([...Array(n)].map((_, i) => [`core/w${i}:f`, { interval: 4 }]));
+  assert.deepEqual(extras.levelFor({ "core/a:f": { interval: 1 }, "core/a:r": { interval: 9 } }), { n: 1, name: "Beginner", known: 0, fixed: false, toNext: 100 });
+  assert.equal(extras.levelFor(cards(100)).n, 2);
+  assert.equal(extras.levelFor(cards(349), "auto").toNext, 1);
+  assert.equal(extras.levelFor(cards(350)).name, "Advanced");
+  assert.equal(extras.levelFor(cards(350)).toNext, null);
+  const fixed = extras.levelFor(cards(350), 1);
+  assert.equal(fixed.n, 1);
+  assert.ok(fixed.fixed);
+});

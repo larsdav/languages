@@ -143,7 +143,7 @@ async function api(request, env, url) {
     if (!(await store.takeCall("chat", day, Number(env.CHAT_DAILY_LIMIT || 150)))) {
       return json({ error: "daily conversation limit reached" }, 429);
     }
-    const out = await chatTurn(env, scenario, history);
+    const out = await chatTurn(env, scenario, history, [1, 2, 3].includes(body.level) ? body.level : 2);
     if (!out.reply) return json({ error: "no reply" }, 502);
     return json(out);
   }
