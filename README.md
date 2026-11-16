@@ -30,6 +30,13 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **Lesson order**: new phrases come from one pack at a time (Essentials
+  first, then down the Word packs list, or the trip's packs in trip mode),
+  mixed with core words. A conversation scene or listening dialogue is only
+  picked for a session once you've studied eight phrases from the part of a
+  pack it uses, so the first sessions are cards and speaking only, then
+  greetings, and ordering tacos waits for the restaurant phrases. Scenes that
+  aren't ready are listed under "Coming up" and can still be started by hand.
 - **Phrasebook**: search every phrase in English or Spanish, offline.
 - **Progress**: minutes per day, total hours, and a projection toward the
   plan's milestones (150 to 200 hours for travel conversation).
@@ -67,6 +74,10 @@ Spanish | English | optional note
 new folder with a `language.json` and one `.txt` file per pack; no code
 changes. Ids come from the Spanish text, so editing a phrase resets its
 progress.
+
+Each conversation scenario and listening dialogue has a `needs` field,
+`"pack"` or `"pack/Section"` (a `## Section` heading in the pack file), naming
+the phrases it builds on; the build fails if it points at nothing.
 
 Listening dialogues are in `content/<language>/listening.json` and grammar
 lessons in `content/<language>/grammar.json`.

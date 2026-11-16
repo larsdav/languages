@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chatTurn, cleanHistory, readJson, partnerSystemPrompt, correctionPrompt } from "../src/chat.js";
-import { validateScenarios, parsePack } from "../scripts/build-data.mjs";
+import { validateScenarios, validateNeeds, parsePack } from "../scripts/build-data.mjs";
 import { mergeProgress } from "../public/js/merge.js";
 
 const { scenarios } = JSON.parse(readFileSync(new URL("../content/es-MX/scenarios.json", import.meta.url)));
@@ -122,4 +122,15 @@ test("small talk and Florida packs parse", () => {
     const items = parsePack(readFileSync(new URL(`../content/es-MX/${id}.txt`, import.meta.url), "utf8"), id);
     assert.ok(items.length >= 40, id);
   }
+});
+
+test("every scene and dialogue names content it builds on", () => {
+  const dir = new URL("../content/es-MX/", import.meta.url);
+  const meta = JSON.parse(readFileSync(new URL("language.json", dir)));
+  const packItems = Object.fromEntries(meta.packs.map((p) => [p.id, parsePack(readFileSync(new URL(`${p.id}.txt`, dir), "utf8"), p.id)]));
+  validateNeeds(scenarios, packItems, "scenario");
+  validateNeeds(JSON.parse(readFileSync(new URL("listening.json", dir))).passages, packItems, "listening");
+  assert.throws(() => validateNeeds([{ id: "x", needs: "food-lodging/Nope" }], packItems, "scenario"));
+  assert.throws(() => validateNeeds([{ id: "x" }], packItems, "scenario"));
+  assert.equal(scenarios[0].needs, "essentials", "the first scene uses only the first pack");
 });

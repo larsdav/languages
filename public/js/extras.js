@@ -49,7 +49,42 @@ export function applyTrip(fresh, trip, todayNum) {
   if (left === null || left < 0 || left > 90) return fresh;
   const wanted = new Set([...(TRIP_PACKS[trip.place] || []), MINE]);
   const focused = fresh.filter((f) => wanted.has(f.pack));
-  return focused.length ? focused : fresh;
+  if (!focused.length) return fresh;
+  // Trip order decides which pack is learned first.
+  const order = [MINE, ...(TRIP_PACKS[trip.place] || [])];
+  return focused.sort((a, b) => order.indexOf(a.pack) - order.indexOf(b.pack));
+}
+
+// Lesson order: new phrases come from one phrase pack at a time (the first
+// in `fresh` that still has unseen phrases), alongside the word packs and
+// the learner's own mistakes. Unlocked reverse and fill-in cards always pass.
+export function focusNew(fresh, isWords) {
+  const open = (f) => !f.key.endsWith(":f") || f.pack === MINE || isWords(f.pack);
+  const current = fresh.find((f) => !open(f))?.pack;
+  return current ? fresh.filter((f) => open(f) || f.pack === current) : fresh;
+}
+
+// A conversation or listening scene names what it draws on in `needs`:
+// "pack" or "pack/Section". It is ready once this many of those phrases
+// have been studied (or all of them, in a smaller section).
+export const READY_AFTER = 8;
+
+export function readiness(needs, packsById, cards) {
+  const [packId, section] = String(needs || "").split("/");
+  const pack = packsById[packId];
+  if (!pack) return { ready: true, left: 0 };
+  const items = pack.items.filter((it) => !section || it.section === section);
+  const studied = items.filter((it) => cards[`${pack.id}/${it.id}:f`]).length;
+  const left = Math.max(0, Math.min(READY_AFTER, items.length) - studied);
+  return { ready: left === 0, left, title: pack.title || pack.id };
+}
+
+// The next scene to offer: only ones the learner is ready for, least
+// recently done first, then in lesson order. Undefined when none is ready.
+export function pickReady(scenes, lastDone, packsById, cards) {
+  return scenes
+    .filter((s) => readiness(s.needs, packsById, cards).ready)
+    .sort((a, b) => (lastDone[a.id]?.t || 0) - (lastDone[b.id]?.t || 0))[0];
 }
 
 // Moves a card forward so a phrase that speech checking caught you on comes

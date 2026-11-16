@@ -182,7 +182,8 @@ function itemFor(key) {
 // Due cards plus the new cards on offer, with trip mode applied.
 function collectCards() {
   const c = srs.collect(enabledPacks(), progress.cards, today());
-  return { due: c.due, fresh: extras.applyTrip(c.fresh, progress.settings.trip, today()) };
+  const fresh = extras.applyTrip(c.fresh, progress.settings.trip, today());
+  return { due: c.due, fresh: extras.focusNew(fresh, (id) => packs[id]?.kind === "words") };
 }
 
 function counts() {
@@ -369,7 +370,7 @@ function packsView() {
   render(`${header(true)}
   <main>
     <h1>Word packs</h1>
-    <p class="muted">New cards are drawn from the switched-on packs in turn. Phrases you know well also come back as fill-in-the-blank cards.</p>
+    <p class="muted">New phrases come from one pack at a time, in this order, mixed with core words. Conversations and listening wait until you've studied the phrases they use. Phrases you know well also come back as fill-in-the-blank cards.</p>
     <ul class="packs">${rows}</ul>
     ${mineSection()}
   </main>`);
@@ -611,7 +612,10 @@ function nextPhase(first = false) {
   if (phase === "listen") return listenView();
   if (phase === "talk") {
     // Conversations need the server; skip quietly when not signed in.
-    if (account.status !== "on" || !scenarios.length) return nextPhase();
+    if (account.status !== "on") return nextPhase();
+    // Only a scene whose phrases have come up in the cards; none yet, no conversation.
+    session.talkScenario ??= pickScenario();
+    if (!session.talkScenario) return nextPhase();
     return talkView();
   }
 }
@@ -778,8 +782,13 @@ function speakView() {
 
 // ---------- listening round ----------
 
+// A dialogue built on phrases already studied. Inside a session there may be
+// none yet (the round is skipped); asked for from the menu, fall back to the
+// least recently heard.
 function pickPassage() {
   const heard = progress.listening;
+  const ready = extras.pickReady(passages, heard, packs, progress.cards);
+  if (ready || session.mode !== "listen") return ready;
   return [...passages].sort((a, b) => (heard[a.id]?.t || 0) - (heard[b.id]?.t || 0))[0];
 }
 
@@ -788,8 +797,11 @@ function playPassage(p) {
 }
 
 function listenView() {
-  if (!passages.length) return nextPhase();
-  if (!session.listen) session.listen = { p: pickPassage(), stage: "listen", qi: 0, correct: 0, picked: null, plays: 0 };
+  if (!session.listen) {
+    const p = pickPassage();
+    if (!p) return nextPhase();
+    session.listen = { p, stage: "listen", qi: 0, correct: 0, picked: null, plays: 0 };
+  }
   const L = session.listen;
   const p = L.p;
   const top = `<header class="top">
@@ -1100,34 +1112,39 @@ function lessonView(id, quiz = null) {
 
 function talksView() {
   const on = account.status === "on";
-  const rows = scenarios
-    .map((sc) => {
-      const t = progress.talks[sc.id];
-      return `<li><button class="scenario" data-start="talk:${esc(sc.id)}" ${on ? "" : "disabled"}>
+  const row = (sc) => {
+    const t = progress.talks[sc.id];
+    const r = extras.readiness(sc.needs, packs, progress.cards);
+    return `<li><button class="scenario" data-start="talk:${esc(sc.id)}" ${on ? "" : "disabled"}>
         <strong>${esc(sc.title)}</strong>${t?.completed ? ` <span class="tag done-tag">✓ done</span>` : ""}
         <span class="small muted">${esc(sc.goal)}</span>
+        ${r.ready ? "" : `<span class="small muted">Opens after ${plural(r.left, "more phrase")} from ${esc(r.title)}.</span>`}
       </button></li>`;
-    })
-    .join("");
+  };
+  const isReady = (sc) => extras.readiness(sc.needs, packs, progress.cards).ready;
+  const ready = scenarios.filter(isReady);
+  const later = scenarios.filter((sc) => !isReady(sc));
   render(`${header(true)}
   <main>
     <h1>Conversation</h1>
     <p class="muted">Chat with a local in a travel scene. Type or say your answer in Spanish; you'll get a gentle correction on each message.</p>
     ${on ? "" : `<p class="note warn">Conversations need sign-in, which isn't set up yet. ${esc(syncLine())}</p>`}
-    <ul class="scenarios">${rows}</ul>
+    ${ready.length ? `<ul class="scenarios">${ready.map(row).join("")}</ul>` : `<p class="note">No scene is ready yet. A few more days of flashcards will open the first one.</p>`}
+    ${later.length ? `<h2>Coming up</h2><p class="small muted">These use phrases you haven't studied yet. Your sessions won't pick them until you have, but you can try one early.</p><ul class="scenarios">${later.map(row).join("")}</ul>` : ""}
   </main>`);
 }
 
 function pickScenario() {
-  return [...scenarios].sort((a, b) => (progress.talks[a.id]?.t || 0) - (progress.talks[b.id]?.t || 0))[0];
+  return extras.pickReady(scenarios, progress.talks, packs, progress.cards);
 }
 
 let talkRecording = null;
 
 function talkView() {
   if (!session.talk) {
-    const sc = session.talkScenario || pickScenario();
-    session.talk = { s: sc, msgs: [{ role: "assistant", es: sc.opener.es, en: sc.opener.en }], busy: false, turns: 0, fixes: 0, goal: false, error: null, showHints: false };
+    const sc = session.talkScenario;
+    // First time in a scene, the useful phrases start open.
+    session.talk = { s: sc, msgs: [{ role: "assistant", es: sc.opener.es, en: sc.opener.en }], busy: false, turns: 0, fixes: 0, goal: false, error: null, showHints: !progress.talks[sc.id]?.completed };
     session.talk.speakFirst = true;
   }
   const T = session.talk;

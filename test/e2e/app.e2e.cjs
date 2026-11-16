@@ -48,6 +48,7 @@ const SHOTS = process.env.E2E_SHOTS || "";
   // Conversation: a correction lands in My mistakes.
   await p.click("[data-go=home]");
   await p.click("[data-go=talks]");
+  assert.match(await p.textContent('[data-start="talk:taqueria"]'), /Opens after 8 more phrases from Food and lodging/);
   await p.click('[data-start="talk:taqueria"]');
   await p.fill("#talkInput", "Yo quiero dos taco");
   await p.click("#send");

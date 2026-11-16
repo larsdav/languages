@@ -72,6 +72,15 @@ export function validateScenarios(scenarios) {
   }
 }
 
+// Each scene's `needs` ("pack" or "pack/Section") must point at real content.
+export function validateNeeds(scenes, packItems, what) {
+  for (const s of scenes) {
+    const [pack, section] = String(s.needs || "").split("/");
+    if (!packItems[pack]) throw new Error(`${what} ${s.id}: needs "${s.needs}" does not name a pack`);
+    if (section && !packItems[pack].some((it) => it.section === section)) throw new Error(`${what} ${s.id}: no section "${section}" in ${pack}`);
+  }
+}
+
 export function validateGrammar(lessons) {
   const ids = new Set();
   for (const l of lessons) {
@@ -94,16 +103,19 @@ async function main() {
     const meta = JSON.parse(await readFile(join(CONTENT, dir.name, "language.json"), "utf8"));
     await mkdir(join(OUT, meta.code), { recursive: true });
     const packs = [];
+    const packItems = {};
     for (const pack of meta.packs) {
       const items = parsePack(await readFile(join(CONTENT, dir.name, `${pack.id}.txt`), "utf8"), pack.id);
       const file = `${meta.code}/${pack.id}.json`;
       await writeFile(join(OUT, file), JSON.stringify({ id: pack.id, items }, null, 0) + "\n");
+      packItems[pack.id] = items;
       packs.push({ ...pack, file, count: items.length });
       console.log(`${meta.code}/${pack.id}: ${items.length} items`);
     }
     if (meta.listening) {
       const { passages } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.listening), "utf8"));
       validateListening(passages);
+      validateNeeds(passages, packItems, "listening");
       await writeFile(join(OUT, meta.code, "listening.json"), JSON.stringify({ passages }) + "\n");
       meta.listening = `${meta.code}/listening.json`;
       console.log(`${meta.code}/listening: ${passages.length} passages`);
@@ -111,6 +123,7 @@ async function main() {
     if (meta.scenarios) {
       const { scenarios } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.scenarios), "utf8"));
       validateScenarios(scenarios);
+      validateNeeds(scenarios, packItems, "scenario");
       await writeFile(join(OUT, meta.code, "scenarios.json"), JSON.stringify({ scenarios }) + "\n");
       meta.scenarios = `${meta.code}/scenarios.json`;
       console.log(`${meta.code}/scenarios: ${scenarios.length} scenarios`);
