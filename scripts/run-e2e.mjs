@@ -28,7 +28,7 @@ try {
     await new Promise((r) => setTimeout(r, 1000));
   }
   const code = await new Promise((resolve) => spawn("node", ["test/e2e/app.e2e.cjs"], { stdio: "inherit" }).on("exit", resolve));
-  const nightly = await fetch("http://localhost:8787/__scheduled?cron=0+1+*+*+*");
+  const nightly = await fetch("http://localhost:8787/__scheduled?cron=0+*+*+*+*");
   console.log("nightly job:", nightly.status);
   restore();
   process.exit(code);

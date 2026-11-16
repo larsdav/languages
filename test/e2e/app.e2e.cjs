@@ -11,6 +11,8 @@ const SHOTS = process.env.E2E_SHOTS || "";
   const p = await ctx.newPage();
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  // anything the page's Content-Security-Policy blocks counts as an error
+  p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy/i.test(m.text())) errors.push(m.text()); });
   const shot = (name) => SHOTS && p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
   const step = (name) => console.log("✓", name);
 

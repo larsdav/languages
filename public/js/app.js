@@ -51,6 +51,7 @@ function defaultProgress() {
       naturalVoice: "aquila",
       naturalVoiceB: "javier",
       reminders: true,
+      reminderHour: 19,
       trip: null,
       enabledPacks: {},
       t: 0,
@@ -337,6 +338,7 @@ function homeView() {
   const c = counts();
   const streak = srs.currentStreak(progress.streak, today());
   const doneToday = progress.streak.lastDay === today();
+  const onGrace = srs.streakOnGrace(progress.streak, today());
   const seen = Object.keys(progress.cards).length;
   render(`${header()}
   <main class="home">
@@ -346,6 +348,7 @@ function homeView() {
       <div class="stat"><span class="num">${c.newToday}</span><span class="label">new cards today</span></div>
     </section>
     ${doneToday ? `<p class="note good">Today's practice is done. Extra sessions still help.</p>` : ""}
+    ${onGrace ? `<p class="note" id="graceNote">You missed yesterday, so this is your grace day: practice today and your ${plural(streak, "day")} streak carries on. (One missed day a week is forgiven.)</p>` : ""}
     ${tripNote()}
     <div class="actions">
       <button class="primary big" data-start="full">Start session<small>Flashcards, speaking, listening and a conversation · 20 to 30 minutes</small></button>
@@ -462,7 +465,11 @@ async function settingsView() {
     <label class="field">Date <input type="date" id="tripDate" value="${esc(s.trip?.date || "")}"></label>
 
     <h2>Daily reminder</h2>
-    <label class="toggle"><input type="checkbox" id="reminders" ${s.reminders !== false ? "checked" : ""}><span>Email me in the evening if I haven't practiced</span></label>
+    <label class="toggle"><input type="checkbox" id="reminders" ${s.reminders !== false ? "checked" : ""}><span>Email me if I haven't practiced</span></label>
+    <label class="field">Send it at
+      <select id="reminderHour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${(Number.isInteger(s.reminderHour) ? s.reminderHour : 19) === h ? "selected" : ""}>${((h + 11) % 12) + 1}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select>
+    </label>
+    <p class="small muted">Central time. Nothing is sent on a day you've already practiced.</p>
     ${account.status === "on" ? `<button class="secondary" id="testReminder">Send a test email</button><span class="small muted" id="reminderStatus"></span>` : ""}
 
     <h2>Sync between devices</h2>
@@ -507,6 +514,7 @@ async function settingsView() {
   bind("tripPlace", "change", saveTrip);
   bind("tripDate", "change", saveTrip);
   bind("reminders", "change", (e) => ((s.reminders = e.target.checked), touchSettings()));
+  bind("reminderHour", "change", (e) => ((s.reminderHour = Number(e.target.value)), touchSettings()));
   bind("testReminder", "click", async (e) => {
     e.target.disabled = true;
     const out = document.getElementById("reminderStatus");
@@ -1601,6 +1609,7 @@ function doneView() {
   const spoken = s?.speak?.i || 0;
   const counted = s && (s.graded > 0 || spoken > 0 || listened || s.talk?.turns > 0);
   const mins = s ? Math.max(1, Math.round((Date.now() - s.started) / 60000)) : 0;
+  const savedByGrace = counted && srs.streakOnGrace(progress.streak, today());
   if (counted) {
     progress.streak = srs.recordSessionDay(progress.streak, today());
     logMinutes(mins);
@@ -1615,6 +1624,7 @@ function doneView() {
     ${
       counted
         ? `<p class="big-streak"><span class="num">${srs.currentStreak(progress.streak, today())}</span> day streak</p>
+           ${savedByGrace ? `<p class="note good" id="graceUsed">Your grace day covered yesterday, so the streak carried on. You get another one in a week.</p>` : ""}
            <ul class="summary">
              ${s.graded ? `<li>${plural(s.graded, "card")} reviewed${s.learned ? `, ${s.learned} new` : ""}</li>` : ""}
              ${spoken ? `<li>${plural(spoken, "phrase")} spoken aloud${avg !== null ? ` · ${avg}% of words understood` : ""}</li>` : ""}
@@ -1690,7 +1700,8 @@ async function boot() {
     homeView();
     connect();
   } catch (err) {
-    $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" onclick="location.reload()">Try again</button></main>`;
+    $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" id="retryLoad">Try again</button></main>`;
+    document.getElementById("retryLoad").addEventListener("click", () => location.reload()); // no inline handler: the page's CSP forbids them
   }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }

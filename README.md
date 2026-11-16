@@ -79,7 +79,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
 - **Flag** any card you doubt; flagged cards are listed in Settings for checking.
 - Progress is saved in the browser and, once signed in, synced through a
   Durable Object keyed by your sign-in email. Each card keeps the newest
-  review from any device.
+  review from any device. The server checks what a device sends before keeping it (only the app's own
+  fields, each record small; `src/store.js`), and progress too big for one
+  stored value (about 2 MB) is kept in parts, so a long history can't make
+  sync fail.
 - On a phone, use "Add to Home Screen" to get an app icon; it works offline.
 
 ## Content
@@ -117,7 +120,9 @@ A first review pass and what still needs a native speaker are in
 
 The `/api/*` routes (sync and speech-to-text) only answer requests carrying a
 valid Cloudflare Access token for `ACCESS_TEAM_DOMAIN` whose email is in the
-`ACCESS_EMAILS` secret (and whose audience matches `ACCESS_AUD`, if set).
+`ACCESS_EMAILS` secret and whose audience matches `ACCESS_AUD` (the Access application's AUD tag, a variable in
+`wrangler.jsonc`; without it the API refuses everyone). Requests that change something must also come from the app's
+own pages (same `Origin`), and every reply carries a Content-Security-Policy and the other security headers.
 Without Access in front of the app they return 401, and the app falls back to
 on-device progress and self-checked speaking.
 
@@ -140,10 +145,13 @@ voice (about $0.03 per 1,000 characters), stored in the `languages-data` R2
 bucket, and cached by the browser for offline use. `TTS_DAILY_LIMIT` caps new
 generations per day.
 
-A cron trigger runs nightly at 01:00 UTC (7 or 8 pm Central): it backs up each
-allowed user's progress to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
-kept) and emails a reminder through Cloudflare Email Routing to anyone who
-hasn't practiced that day, unless they turned reminders off. The sender is
+A cron trigger runs every hour. At 01:00 UTC it backs up each allowed user's
+progress in every language to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
+kept). Every hour it emails a reminder through Cloudflare Email Routing to the
+people who chose that hour (Settings → Daily reminder; 7 pm in `TIME_ZONE` by
+default) and haven't practiced any language that day, unless they turned
+reminders off. One missed day a week is forgiven (a grace day): the streak
+carries on if you practice the day after, and that day's reminder says so. The sender is
 `EMAIL_FROM`; each recipient must be a verified destination address in Email
 Routing.
 
