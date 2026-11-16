@@ -36,24 +36,62 @@ const SHOTS = process.env.E2E_SHOTS || "";
   // Home shows the trip; a short session works.
   await p.click("[data-go=home]");
   assert.match(await p.textContent(".note.trip"), /Trip to Mexico in (19|20) days/);
+  assert.match(await p.textContent(".level-line"), /0 of 40 cards known well\s*Level 1 · Starter/);
   await p.click("[data-start=short]");
-  while (await p.$("#reveal")) {
+  // A new phrase is taught (both sides shown) before it is asked.
+  await p.waitForSelector("#gotIt");
+  assert.match(await p.textContent(".card.learn"), /Hello/);
+  let taught = 0;
+  // At the Starter level the meaning is picked from three choices.
+  while ((await p.$("[data-choice]")) || (await p.$("#gotIt"))) {
     const tag = await p.textContent(".card .tags");
     assert.ok(!/Florida|Small talk/.test(tag), `trip mode should focus on Mexico packs, got ${tag}`);
-    await p.click("#reveal");
-    await p.click('[data-grade="2"]');
+    if (await p.$("#gotIt")) {
+      taught += 1;
+      await p.click("#gotIt");
+      continue;
+    }
+    assert.equal((await p.$$("[data-choice]")).length, 3);
+    await p.click("[data-choice][data-ok]");
+    await p.click("#nextCard");
   }
+  assert.equal(taught, 3, "a short day teaches three new cards");
   while (await p.$("#next")) await p.click("#next");
   await p.waitForSelector(".done");
   step("short session with trip focus");
 
-  // Conversation: a correction lands in My mistakes.
+  // Starter conversations are played by choosing replies.
   await p.click("[data-go=home]");
+  await p.click("[data-go=talks]");
+  assert.match(await p.textContent('[data-start="talk:taqueria"]'), /Opens after 8 more phrases from Food and lodging/);
+  assert.match(await p.textContent('[data-start="talk:hotel"]'), /Opens at Level 2 · Beginner/);
+  await p.click('[data-start="talk:introductions"]');
+  await p.click("[data-reply]:not([data-ok])");
+  assert.match(await p.textContent(".verdict"), /Not quite: that means/);
+  for (let i = 0; i < 4; i++) await p.click("[data-reply][data-ok]");
+  assert.match(await p.textContent("main"), /Goal complete/);
+  await p.click("#endTalk");
+  step("choose-your-reply conversation");
+
+  // The ladder, and choosing a level by hand.
+  await p.click("[data-go=home]");
+  await p.click("[data-go=levels]");
+  assert.match(await p.textContent(".rung.here"), /Level 1 · Starter/);
+  assert.match(await p.textContent("main"), /40 more cards to know well before the check/);
+  await p.click("[data-go=home]");
+  await p.click("[data-go=settings]");
+  await p.selectOption("#level", "2");
+  await p.click("[data-go=home]");
+  assert.match(await p.textContent(".level-line"), /Level 2 · Beginner/);
+  step("levels page and level setting");
+
+  // Conversation: a correction lands in My mistakes.
   await p.click("[data-go=talks]");
   await p.click('[data-start="talk:taqueria"]');
   await p.fill("#talkInput", "Yo quiero dos taco");
   await p.click("#send");
   await p.waitForSelector("text=Added to My mistakes");
+  assert.match(await p.textContent(".suggest"), /No, gracias/, "beginners get suggested replies");
   await p.click("#endTalk");
   await p.click("[data-go=home]");
   await p.click("[data-go=packs]");
@@ -79,7 +117,7 @@ const SHOTS = process.env.E2E_SHOTS || "";
 
   // Grammar lesson.
   await p.click("[data-go=home]");
-  await p.click(".next-lesson");
+  await p.click(".next-lesson[data-lesson]");
   await p.click("#startQuiz");
   for (let i = 0; i < 3; i++) {
     await p.click('[data-opt="0"]');
@@ -87,6 +125,32 @@ const SHOTS = process.env.E2E_SHOTS || "";
   }
   assert.match(await p.textContent("main"), /right/);
   step("grammar lesson");
+
+  // Level-up check: with 120 cards known well, Level 2 can move to Level 3.
+  await p.evaluate(async () => {
+    const key = "lp:v1:es-MX";
+    const saved = JSON.parse(localStorage.getItem(key));
+    const core = await (await fetch("data/es-MX/core.json")).json();
+    for (const it of core.items.slice(0, 120)) saved.cards[`core/${it.id}:f`] = { reps: 3, lapses: 0, ease: 2.5, interval: 8, due: 99999, t: Date.now() };
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await p.reload();
+  await p.waitForSelector(".level-line");
+  assert.match(await p.textContent(".level-line"), /ready to move up/);
+  await p.click("[data-go=levels]");
+  await p.click("[data-go=check]");
+  for (let i = 0; i < 8; i++) {
+    assert.equal((await p.$$("[data-choice]")).length, 4);
+    await p.click("[data-choice][data-ok]");
+    await p.click("#nextQ");
+  }
+  assert.match(await p.textContent("main"), /Felicidades! Level 3 · Elementary/);
+  await p.click("[data-go=home]");
+  assert.match(await p.textContent(".level-line"), /Level 3 · Elementary/);
+  await p.click("[data-go=levels]");
+  await p.click("#levelDown");
+  assert.match(await p.textContent(".rung.here"), /Level 2 · Beginner/);
+  step("level-up check and stepping back down");
 
   assert.deepEqual(errors, []);
   await browser.close();

@@ -46,16 +46,38 @@ export function cleanHistory(messages) {
   return out;
 }
 
-export function partnerSystemPrompt(s) {
+// The learner's level (1 to 5) picks one of three partner styles.
+export const styleFor = (level) => (level <= 2 ? 1 : level <= 4 ? 2 : 3);
+
+// How the partner speaks in each style (1 very simple with suggested replies, 2 simple, 3 natural).
+const LEVEL_STYLE = {
+  1: "The learner is an absolute beginner who knows only a few dozen phrases. Stay in character but reply in ONE short sentence of at most eight words, in the present tense, using only very common words, and usually end with a simple question that helps the learner move toward the goal.",
+  2: "Stay in character and reply as that person would, in simple, natural Mexican Spanish (beginner level, A1 to A2).\nKeep each reply to one or two short sentences, and usually end with a question or a prompt that helps the learner move toward the goal.",
+  3: "Stay in character and reply as that person would, in natural everyday Mexican Spanish (A2 to B1): normal vocabulary, past and future tenses where they fit, and the odd common idiom.\nKeep each reply to two or three sentences, and usually end with a question or a prompt that helps the learner move toward the goal.",
+};
+
+const SUGGESTIONS = {
+  type: "array",
+  description: "Two or three short things the learner could say next, each a few words long and different from the others",
+  items: { type: "object", properties: { es: { type: "string" }, en: { type: "string" } }, required: ["es", "en"], additionalProperties: false },
+};
+
+export function replySchema(level) {
+  if (level !== 1) return REPLY_SCHEMA;
+  return { ...REPLY_SCHEMA, properties: { ...REPLY_SCHEMA.properties, suggestions: SUGGESTIONS }, required: [...REPLY_SCHEMA.required, "suggestions"] };
+}
+
+export function partnerSystemPrompt(s, level = 2) {
   return [
     `You are role-playing ${s.partner} in a Spanish-practice app for an English speaker learning Mexican Spanish for travel.`,
     `Scene: ${s.scene}`,
     `The learner's goal: ${s.goal}`,
-    "Stay in character and reply as that person would, in simple, natural Mexican Spanish (beginner level, A1 to A2).",
-    "Keep each reply to one or two short sentences, and usually end with a question or a prompt that helps the learner move toward the goal.",
+    LEVEL_STYLE[level] || LEVEL_STYLE[2],
     "Do not correct the learner's Spanish; another part of the app does that. If they write in English or seem stuck, answer in simple Spanish that shows them the words they need.",
     "Set goal_reached to true only once the learner has done every part of the goal; then wrap up the scene politely.",
-    "Reply with JSON only: es (your reply), en (its English translation), goal_reached.",
+    level === 1
+      ? "Reply with JSON only: es (your reply), en (its English translation), goal_reached, and suggestions: two or three very short replies the learner could give next to move toward the goal, each with es and en."
+      : "Reply with JSON only: es (your reply), en (its English translation), goal_reached.",
   ].join("\n");
 }
 
@@ -106,14 +128,21 @@ async function workersAiJson(env, system, messages, schema, maxTokens) {
   return readJson(result);
 }
 
-async function partnerReply(env, s, history) {
+async function partnerReply(env, s, history, level) {
   const messages = [
     { role: "assistant", content: JSON.stringify({ es: s.opener.es, en: s.opener.en, goal_reached: false }) },
     ...history.map((m) => (m.role === "user" ? { role: "user", content: m.es } : { role: "assistant", content: m.es })),
   ];
-  const out = await workersAiJson(env, partnerSystemPrompt(s), messages, REPLY_SCHEMA, 300);
+  const out = await workersAiJson(env, partnerSystemPrompt(s, level), messages, replySchema(level), level === 1 ? 450 : 300);
   if (!out || typeof out.es !== "string" || !out.es.trim()) return null;
-  return { es: out.es.trim(), en: String(out.en || "").trim(), goalReached: out.goal_reached === true };
+  const reply = { es: out.es.trim(), en: String(out.en || "").trim(), goalReached: out.goal_reached === true };
+  if (level === 1 && Array.isArray(out.suggestions)) {
+    reply.suggestions = out.suggestions
+      .filter((x) => x && typeof x.es === "string" && x.es.trim())
+      .slice(0, 3)
+      .map((x) => ({ es: x.es.trim().slice(0, MAX_CHARS), en: String(x.en || "").trim().slice(0, MAX_CHARS) }));
+  }
+  return reply;
 }
 
 async function claudeCorrection(env, prompt) {
@@ -160,15 +189,15 @@ async function correction(env, s, history) {
 }
 
 // Returns { reply, feedback } or throws.
-export async function chatTurn(env, scenario, history) {
+export async function chatTurn(env, scenario, history, level = 2) {
   if (env.CHAT_MOCK) {
     return {
-      reply: { es: "¡Claro! ¿Algo más?", en: "Sure! Anything else?", goalReached: history.length >= 5 },
+      reply: { es: "¡Claro! ¿Algo más?", en: "Sure! Anything else?", goalReached: history.length >= 5, ...(level === 1 ? { suggestions: [{ es: "No, gracias", en: "No, thank you" }] } : {}) },
       feedback: { ok: false, corrected: "Quiero dos tacos, por favor.", explanation: "Mock correction for local testing.", english: "I'd like two tacos, please.", source: "mock" },
     };
   }
   const [reply, feedback] = await Promise.all([
-    partnerReply(env, scenario, history),
+    partnerReply(env, scenario, history, level),
     correction(env, scenario, history).catch((err) => {
       console.error("correction failed", err?.message);
       return null;

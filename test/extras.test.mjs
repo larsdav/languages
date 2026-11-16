@@ -32,7 +32,7 @@ test("trip mode focuses new cards on the trip's packs within 90 days", () => {
   ];
   const today = srs.dayNumber(new Date(2026, 10, 9));
   assert.equal(extras.tripDaysLeft({ date: "2026-11-19" }, today), 10);
-  assert.deepEqual(extras.applyTrip(fresh, { place: "mexico", date: "2026-11-19" }, today).map((f) => f.pack), ["getting-around", "mine"]);
+  assert.deepEqual(extras.applyTrip(fresh, { place: "mexico", date: "2026-11-19" }, today).map((f) => f.pack), ["mine", "getting-around"]);
   assert.equal(extras.applyTrip(fresh, { place: "mexico", date: "2027-11-19" }, today), fresh, "too far away");
   assert.equal(extras.applyTrip(fresh, { place: "mexico", date: "2026-01-01" }, today), fresh, "in the past");
   assert.equal(extras.applyTrip(fresh, null, today), fresh);
@@ -206,4 +206,78 @@ test("hourly job: each person's reminder hour, every language, one email a day",
   sent.length = 0;
   await runNightly(env, new Date(Date.UTC(2026, 10, 9, 16)), langs);
   assert.equal(sent.length, 0);
+});
+
+test("new phrases come from one phrase pack at a time", () => {
+  const fresh = [
+    { key: "essentials/a:f", pack: "essentials" },
+    { key: "core/b:f", pack: "core" },
+    { key: "food-lodging/c:f", pack: "food-lodging" },
+    { key: "food-lodging/d:r", pack: "food-lodging" },
+    { key: "mine/e:f", pack: "mine" },
+  ];
+  const isWords = (id) => id === "core";
+  assert.deepEqual(extras.focusNew(fresh, isWords).map((f) => f.key), ["essentials/a:f", "core/b:f", "food-lodging/d:r", "mine/e:f"]);
+  // Essentials finished: the next pack opens.
+  assert.deepEqual(extras.focusNew(fresh.slice(1), isWords).map((f) => f.pack), ["core", "food-lodging", "food-lodging", "mine"]);
+  // A Florida trip puts the Florida pack ahead of the usual order.
+  const trip = extras.applyTrip([...fresh, { key: "florida/f:f", pack: "florida" }].slice(1), { place: "florida", date: "2026-11-19" }, srs.dayNumber(new Date(2026, 10, 9)));
+  assert.ok(extras.focusNew(trip, isWords).some((f) => f.pack === "florida"));
+  assert.ok(!extras.focusNew(trip, isWords).some((f) => f.key === "food-lodging/c:f"));
+});
+
+test("scenes wait until their phrases have been studied", () => {
+  const items = [...Array(10)].map((_, i) => ({ id: `r${i}`, section: "Restaurants" })).concat([{ id: "h0", section: "Lodging" }]);
+  const packsById = { "food-lodging": { id: "food-lodging", title: "Food and lodging", items }, essentials: { id: "essentials", items: [{ id: "hola" }] } };
+  const cards = { "essentials/hola:f": {}, "food-lodging/r0:f": {}, "food-lodging/h0:f": {} };
+  assert.deepEqual(extras.readiness("food-lodging/Restaurants", packsById, cards), { ready: false, left: 7, title: "Food and lodging" });
+  assert.ok(extras.readiness("food-lodging/Lodging", packsById, cards).ready, "a small section needs all of it");
+  const scenes = [{ id: "taqueria", needs: "food-lodging/Restaurants" }, { id: "hello", needs: "essentials" }, { id: "hotel", needs: "food-lodging/Lodging" }];
+  assert.equal(extras.pickReady(scenes, {}, packsById, cards).id, "hello");
+  assert.equal(extras.pickReady(scenes, { hello: { t: 5 } }, packsById, cards).id, "hotel");
+  assert.equal(extras.pickReady(scenes, {}, packsById, {}), undefined);
+});
+
+test("the ladder places, gates and checks", () => {
+  const cards = (n, interval = 4) => Object.fromEntries([...Array(n)].map((_, i) => [`core/w${i}:f`, { interval }]));
+  assert.equal(extras.placement({ "core/a:f": { interval: 1 }, "core/a:r": { interval: 9 } }), 1);
+  assert.equal(extras.placement(cards(40)), 2);
+  assert.equal(extras.placement(cards(900)), 5);
+  // Knowing enough cards offers the check; it does not move the level by itself.
+  const l = extras.levelInfo(cards(45), 1);
+  assert.equal(l.n, 1);
+  assert.ok(l.canCheck);
+  assert.equal(l.next.name, "Beginner");
+  assert.equal(extras.levelInfo(cards(45), 2).toNext, 75);
+  assert.equal(extras.levelInfo(cards(900), 5).next, null);
+  assert.equal(extras.levelInfo(cards(900), 5).canCheck, false);
+  assert.equal(extras.levelInfo(cards(0), "auto").n, 1, "an unset level falls back to placement");
+  assert.deepEqual(extras.LEVELS.map((x) => x.from), [...extras.LEVELS.map((x) => x.from)].sort((a, b) => a - b));
+});
+
+test("multiple choice and the level-up check", () => {
+  const items = ["uno", "dos", "tres", "cuatro", "cinco"].map((es, i) => ({ id: es, es, en: `n${i}` }));
+  const c = extras.pickChoices(items[0], items, "en", 3);
+  assert.equal(c.options.length, 3);
+  assert.equal(c.options[c.answer], "n0");
+  assert.equal(new Set(c.options).size, 3);
+  const pack = { id: "core", items };
+  const cards = { "core/uno:f": { interval: 4 }, "core/dos:f": { interval: 1 } };
+  const up = extras.checkQuestions([pack], cards, 2);
+  assert.deepEqual(up.map((q) => q.prompt).sort(), ["dos", "uno"], "only studied cards are asked");
+  assert.ok(up.every((q) => q.spanishPrompt && q.options[q.answer].startsWith("n")));
+  const high = extras.checkQuestions([pack], cards, 4);
+  assert.ok(high.every((q) => !q.spanishPrompt && q.options[q.answer] === q.es), "higher checks ask for the Spanish");
+});
+
+test("scenes also wait for the learner's level", () => {
+  const packsById = { essentials: { id: "essentials", items: [{ id: "hola" }] } };
+  const cards = { "essentials/hola:f": {} };
+  const scenes = [1, 2, 3, 4].map((level) => ({ id: `s${level}`, needs: "essentials", level }));
+  assert.equal(extras.sceneReady(scenes[2], 2, packsById, cards).ready, false);
+  assert.equal(extras.sceneReady(scenes[2], 2, packsById, cards).levelOk, false);
+  assert.equal(extras.pickReady(scenes, {}, packsById, cards, 1).id, "s1");
+  assert.equal(extras.pickReady(scenes, {}, packsById, cards, 3).id, "s3", "the hardest open scene first");
+  assert.equal(extras.pickReady(scenes, { s3: { t: 9 }, s2: { t: 5 } }, packsById, cards, 3).id, "s1");
+  assert.equal(extras.pickReady(scenes, { s4: { t: 9 }, s3: { t: 5 } }, packsById, cards, 4).id, "s2", "level 1 scenes drop away by level 4");
 });
