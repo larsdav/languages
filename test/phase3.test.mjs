@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatTurn, cleanHistory, readJson, partnerSystemPrompt, replySchema, correctionPrompt } from "../src/chat.js";
-import { validateScenarios, validateNeeds, parsePack } from "../scripts/build-data.mjs";
+import { chatTurn, cleanHistory, readJson, partnerSystemPrompt, replySchema, styleFor, correctionPrompt } from "../src/chat.js";
+import { validateScenarios, validateNeeds, mixSections, parsePack } from "../scripts/build-data.mjs";
 import { mergeProgress } from "../public/js/merge.js";
 
 const { scenarios } = JSON.parse(readFileSync(new URL("../content/es-MX/scenarios.json", import.meta.url)));
@@ -114,7 +114,7 @@ test("grammar lessons are well formed", async () => {
   const { lessons } = JSON.parse(readFileSync(new URL("../content/es-MX/grammar.json", import.meta.url)));
   assert.ok(lessons.length >= 10);
   validateGrammar(lessons);
-  assert.throws(() => validateGrammar([{ id: "x", title: "t", intro: "i", points: [{ table: { head: ["a", "b"], rows: [["1"]] } }] }]), /table row width/);
+  assert.throws(() => validateGrammar([{ id: "x", level: 1, title: "t", intro: "i", points: [{ table: { head: ["a", "b"], rows: [["1"]] } }] }]), /table row width/);
 });
 
 test("small talk and Florida packs parse", () => {
@@ -140,10 +140,28 @@ test("the partner speaks to the learner's level", async () => {
   assert.match(partnerSystemPrompt(taqueria, 1), /suggestions/);
   assert.match(partnerSystemPrompt(taqueria), /A1 to A2/);
   assert.match(partnerSystemPrompt(taqueria, 3), /A2 to B1/);
+  assert.deepEqual([1, 2, 3, 4, 5].map(styleFor), [1, 1, 2, 2, 3]);
   assert.ok(replySchema(1).required.includes("suggestions"));
   assert.ok(!replySchema(2).properties.suggestions);
   const AI = { run: async (_m, input) => (input.response_format.json_schema.properties.goal_reached ? { response: { es: "¿Qué quiere?", en: "What would you like?", goal_reached: false, suggestions: [{ es: "Dos tacos, por favor", en: "Two tacos, please" }, { es: "" }, null] } } : { response: { ok: true, corrected: "Hola", explanation: "", english: "Hello" } }) };
   const out = await chatTurn({ AI }, taqueria, [{ role: "user", es: "Hola" }], 1);
   assert.deepEqual(out.reply.suggestions, [{ es: "Dos tacos, por favor", en: "Two tacos, please" }]);
   assert.equal((await chatTurn({ AI }, taqueria, [{ role: "user", es: "Hola" }])).reply.suggestions, undefined);
+});
+
+test("levels are set on every scene, dialogue and lesson, and core words are mixed", () => {
+  const dir = new URL("../content/es-MX/", import.meta.url);
+  assert.deepEqual(scenarios.filter((s) => s.level === 1).map((s) => s.id), ["introductions", "taqueria", "directions"]);
+  assert.throws(() => validateScenarios([{ ...taqueria, guided: undefined }]), /guided/);
+  assert.throws(() => validateScenarios([{ ...taqueria, level: 9 }]), /level/);
+  const { passages } = JSON.parse(readFileSync(new URL("listening.json", dir)));
+  for (const p of passages.filter((x) => x.level === 1)) assert.ok(p.lines.length <= 4, `${p.id} should be short`);
+  assert.ok(passages.filter((x) => x.level === 1).length >= 4);
+  const meta = JSON.parse(readFileSync(new URL("language.json", dir)));
+  const core = parsePack(readFileSync(new URL("core.txt", dir), "utf8"), "core");
+  const mixed = mixSections(core, meta.packs.find((p) => p.id === "core").mix);
+  assert.equal(mixed.length, core.length);
+  assert.deepEqual(mixed.slice(0, 4).map((i) => i.es), ["el agua", "cero", "yo", "ser"]);
+  assert.equal(new Set(mixed.slice(0, 11).map((i) => i.section)).size, 11);
+  assert.throws(() => mixSections(core, ["Verbs"]), /not listed/);
 });

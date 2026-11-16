@@ -44,7 +44,6 @@ function defaultProgress() {
     minutes: {},
     settings: {
       newPerDay: 12,
-      level: "auto",
       autoPlay: true,
       rate: 0.9,
       voiceURI: null,
@@ -187,18 +186,33 @@ function collectCards() {
   return { due: c.due, fresh: extras.focusNew(fresh, (id) => packs[id]?.kind === "words") };
 }
 
-const level = () => extras.levelFor(progress.cards, progress.settings.level);
+// The learner's place on the ladder. Someone with progress from before
+// levels existed is placed by how many cards they know.
+function level() {
+  const s = progress.settings;
+  if (!extras.LEVELS.some((l) => l.n === s.level)) s.level = extras.placement(progress.cards);
+  return extras.levelInfo(progress.cards, s.level);
+}
 
-// New cards still allowed today. Beginners get a smaller daily load.
+function setLevel(n) {
+  progress.settings.level = n;
+  touchSettings();
+  scheduleSync();
+}
+
+// New cards still allowed today. The first levels get a smaller daily load.
 function newLeftToday() {
-  const perDay = level().n === 1 ? Math.min(progress.settings.newPerDay, extras.BEGINNER_NEW) : progress.settings.newPerDay;
+  const cap = level().newPerDay;
+  const perDay = cap ? Math.min(progress.settings.newPerDay, cap) : progress.settings.newPerDay;
   return Math.max(0, perDay - daily().newCount);
 }
 
+const levelLabel = (l) => `Level ${l.n} · ${l.name}`;
+
 function levelNote() {
   const l = level();
-  const next = l.toNext === null || l.fixed ? "" : ` · ${plural(l.toNext, "more card")} to know well before ${extras.LEVELS[l.n].name}`;
-  return `<p class="muted small">Level: <strong>${l.name}</strong>${l.fixed ? " (set in Settings)" : next}</p>`;
+  const where = l.next ? `${l.known} of ${l.next.from} cards known well` : `${l.known} cards known well`;
+  return `<button class="next-lesson level-line" data-go="levels"><span class="small muted">${l.canCheck ? "You're ready to move up" : where}</span><strong>${levelLabel(l)}</strong>${l.canCheck ? `<span class="small">Take the two-minute check for ${levelLabel(l.next)} →</span>` : ""}</button>`;
 }
 
 function counts() {
@@ -346,8 +360,8 @@ function homeView() {
       <button class="link" data-go="packs">Word packs</button>
       <button class="link" data-go="settings">Settings</button>
     </nav>
-    ${nextLessonNote()}
     ${levelNote()}
+    ${nextLessonNote()}
     <p class="muted small">${plural(seen, "card")} studied · best streak ${plural(progress.streak.best || 0, "day")}</p>
     <p class="muted small sync ${account.status}">${syncLine()}</p>
     ${speechSupported() ? "" : `<p class="note warn">This browser cannot speak. Try Safari or Chrome to hear the audio.</p>`}
@@ -412,12 +426,9 @@ async function settingsView() {
   <main class="settings">
     <h1>Settings</h1>
     <label class="field">Level
-      <select id="level">
-        <option value="auto" ${s.level === "auto" ? "selected" : ""}>Automatic (now ${extras.levelFor(progress.cards).name})</option>
-        ${extras.LEVELS.map((l) => `<option value="${l.n}" ${Number(s.level) === l.n ? "selected" : ""}>${l.name}</option>`).join("")}
-      </select>
+      <select id="level">${extras.LEVELS.map((l) => `<option value="${l.n}" ${level().n === l.n ? "selected" : ""}>${levelLabel(l)}</option>`).join("")}</select>
     </label>
-    <p class="small muted">Beginner: at most ${extras.BEGINNER_NEW} new cards a day, slow dialogues you can read along with, and a conversation partner who uses very short sentences and suggests replies. Intermediate: slow dialogues without the text. Advanced: native speed and fuller conversations. Automatic moves up as you come to know more cards well (${extras.LEVELS[0].until}, then ${extras.LEVELS[1].until}).</p>
+    <p class="small muted">You move up by passing a short check once you know enough cards. Change it here if it feels too easy or too hard. <button class="link small" data-go="levels">What each level adds</button></p>
     <label class="field">New cards per day
       <select id="newPerDay">${[5, 8, 12, 15, 20, 30].map((n) => `<option ${n === s.newPerDay ? "selected" : ""}>${n}</option>`).join("")}</select>
     </label>
@@ -505,7 +516,7 @@ async function settingsView() {
     e.target.disabled = false;
   });
   bind("newPerDay", "change", (e) => ((s.newPerDay = Number(e.target.value)), touchSettings()));
-  bind("level", "change", (e) => ((s.level = e.target.value === "auto" ? "auto" : Number(e.target.value)), touchSettings()));
+  bind("level", "change", (e) => setLevel(Number(e.target.value)));
   bind("voice", "change", (e) => ((s.voiceURI = e.target.value || null), touchSettings()));
   bind("rate", "input", (e) => {
     s.rate = Number(e.target.value);
@@ -598,6 +609,7 @@ function startSession(mode) {
   }
   if (mode.startsWith("talk:")) {
     const sc = scenarios.find((x) => x.id === mode.slice(5));
+    if (!sc) return homeView();
     session = { mode: "talk", cfg: { phases: ["talk"] }, phase: 0, started: Date.now(), graded: 0, learned: 0, speakScores: [], talkScenario: sc };
     return nextPhase(true);
   }
@@ -637,10 +649,12 @@ function nextPhase(first = false) {
   if (phase === "listen") return listenView();
   if (phase === "talk") {
     // Conversations need the server; skip quietly when not signed in.
-    if (account.status !== "on") return nextPhase();
     // Only a scene whose phrases have come up in the cards; none yet, no conversation.
     session.talkScenario ??= pickScenario();
     if (!session.talkScenario) return nextPhase();
+    // Choose-your-reply scenes run on the device; the rest need the server.
+    if (isGuided(session.talkScenario)) return guidedView();
+    if (account.status !== "on") return nextPhase();
     return talkView();
   }
 }
@@ -676,6 +690,8 @@ function cardView() {
   // Teach before testing: a brand-new phrase is shown with its meaning first
   // and comes back as a question a few cards later.
   if (isNew && dir === "f" && !session.taught.has(key)) return learnView(key, pack, item);
+  // Starter level: recognise the meaning among three before recalling it unaided.
+  if (dir === "f" && level().n === 1 && card.interval < srs.REVERSE_UNLOCK_DAYS) return choiceCardView(key, pack, item, isNew);
   const f = cardFaces(item, dir);
   const flagKey = `${pack.id}/${item.id}`;
   const flagged = progress.flags[flagKey] && !progress.flags[flagKey].deleted;
@@ -760,6 +776,44 @@ function learnView(key, pack, item) {
   };
 }
 
+function choiceCardView(key, pack, item, isNew) {
+  if (session.mc?.key !== key) session.mc = { key, picked: null, ...extras.pickChoices(item, pack.items, "en", 3) };
+  const M = session.mc;
+  const answered = M.picked !== null;
+  const right = M.picked === M.answer;
+  render(`<header class="top">
+      <button class="link" id="quit">✕ Finish</button>
+      <span class="small muted">${session.queue.length} left${session.mode === "short" ? " · short day" : ""}</span>
+    </header>
+    <main class="card-wrap">
+      <article class="card quiz">
+        <div class="tags">${isNew ? `<span class="tag new">New</span>` : ""}<span class="tag">${esc(pack.title)}</span></div>
+        <p class="prompt" lang="${esc(lang.code)}">${esc(item.es)}</p>
+        ${audioButtons(item.es)}
+        <div class="options">${M.options
+          .map((o, k) => {
+            const cls = answered ? (k === M.answer ? "right" : k === M.picked ? "wrong" : "") : "";
+            return `<button class="option ${cls}" data-choice="${k}" ${k === M.answer ? "data-ok" : ""} ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+          })
+          .join("")}</div>
+        ${answered ? `<p class="verdict ${right ? "good" : "low"}">${right ? "¡Correcto!" : "Not quite. It will come back in a moment."}</p>${item.note ? `<p class="hint">${esc(item.note)}</p>` : ""}` : ""}
+      </article>
+      ${answered ? `<button class="primary big" id="nextCard">Next</button>` : `<p class="small muted center">What does it mean?</p>`}
+    </main>`);
+  if (progress.settings.autoPlay && !answered) setTimeout(() => speakEs(item.es), 150);
+  document.getElementById("quit").onclick = () => doneView();
+  $app.querySelectorAll("[data-choice]").forEach((b) =>
+    b.addEventListener("click", () => {
+      M.picked = Number(b.dataset.choice);
+      choiceCardView(key, pack, item, isNew);
+    }),
+  );
+  document.getElementById("nextCard")?.addEventListener("click", () => {
+    session.mc = null;
+    grade(right ? srs.GOOD : srs.AGAIN);
+  });
+}
+
 function grade(g) {
   const key = session.queue.shift();
   const before = progress.cards[key];
@@ -841,16 +895,16 @@ function speakView() {
 // least recently heard.
 function pickPassage() {
   const heard = progress.listening;
-  const ready = extras.pickReady(passages, heard, packs, progress.cards);
+  const lv = level().n;
+  const ready = extras.pickReady(passages, heard, packs, progress.cards, lv);
   if (ready || session.mode !== "listen") return ready;
-  return [...passages].sort((a, b) => (heard[a.id]?.t || 0) - (heard[b.id]?.t || 0))[0];
+  // Nothing ready yet: the easiest, least recently heard.
+  return [...passages].sort((a, b) => a.level - b.level || (heard[a.id]?.t || 0) - (heard[b.id]?.t || 0))[0];
 }
 
-// Dialogues play slowly for beginners and reach native speed at Advanced.
-const LISTEN_RATE = { 1: 0.75, 2: 0.85, 3: 1 };
-
+// Dialogues play slowly at first and reach native speed at the top level.
 function playPassage(p) {
-  return speakDialogue(p.lines, { langs: langs(), voiceURI: progress.settings.voiceURI, rate: LISTEN_RATE[level().n], natural: natural() });
+  return speakDialogue(p.lines, { langs: langs(), voiceURI: progress.settings.voiceURI, rate: level().listenRate, natural: natural() });
 }
 
 function listenView() {
@@ -867,16 +921,16 @@ function listenView() {
     </header>`;
 
   if (L.stage === "listen") {
-    const lv = level().n;
+    const lv = level();
     render(`${top}
     <main class="card-wrap">
       <article class="card listen">
         <div class="tags"><span class="tag">Listening</span></div>
         <h2 class="listen-title">${esc(p.title)}</h2>
         <p class="hint">${esc(p.scene)}</p>
-        <button class="primary play" id="play">▶ ${lv === 3 ? "Play at native speed" : "Play slowly"}</button>
-        <p class="small muted">${L.plays ? `Played ${plural(L.plays, "time")}. Play again as often as you like.` : lv === 1 ? "Read along as you listen. The English comes after the questions." : "Listen without reading. The transcript comes after the questions."}</p>
-        ${lv === 1 ? `<ol class="lines">${p.lines.map((l) => `<li class="line ${l.who === "B" ? "b" : "a"}"><span class="who">${l.who === "A" ? "You" : "Them"}</span><div><p class="es" lang="${esc(lang.code)}">${esc(l.es)}</p></div></li>`).join("")}</ol>` : ""}
+        <button class="primary play" id="play">▶ ${lv.listenRate >= 1 ? "Play at native speed" : lv.listenRate >= 0.9 ? "Play" : "Play slowly"}</button>
+        <p class="small muted">${L.plays ? `Played ${plural(L.plays, "time")}. Play again as often as you like.` : lv.readAlong ? "Read along as you listen. The English comes after the questions." : "Listen without reading. The transcript comes after the questions."}</p>
+        ${lv.readAlong ? `<ol class="lines">${p.lines.map((l) => `<li class="line ${l.who === "B" ? "b" : "a"}"><span class="who">${l.who === "A" ? "You" : "Them"}</span><div><p class="es" lang="${esc(lang.code)}">${esc(l.es)}</p></div></li>`).join("")}</ol>` : ""}
       </article>
       <button class="secondary big" id="toQuiz">${p.questions?.length ? "Answer the questions" : "Show the transcript"}</button>
     </main>`);
@@ -1060,28 +1114,118 @@ function progressView() {
 // ---------- grammar ----------
 
 function nextLessonNote() {
-  const next = lessons.find((l) => !progress.grammar[l.id]?.done);
+  const lv = level().n;
+  const next = lessons.find((l) => l.level <= lv && !progress.grammar[l.id]?.done);
   if (!next) return "";
   return `<button class="next-lesson" data-lesson="${esc(next.id)}"><span class="small muted">Next grammar lesson · about 3 minutes</span><strong>${esc(next.title)}</strong></button>`;
 }
 
 function grammarView() {
-  const rows = lessons
-    .map((l, i) => {
-      const g = progress.grammar[l.id];
-      return `<li><button class="scenario" data-lesson="${esc(l.id)}">
-        <strong>${i + 1}. ${esc(l.title)}${g?.done ? ` <span class="tag done-tag">✓ ${g.score}/${g.total}</span>` : ""}</strong>
+  const lv = level().n;
+  const row = (l) => {
+    const g = progress.grammar[l.id];
+    return `<li><button class="scenario" data-lesson="${esc(l.id)}">
+        <strong>${lessons.indexOf(l) + 1}. ${esc(l.title)}${g?.done ? ` <span class="tag done-tag">✓ ${g.score}/${g.total}</span>` : ""}</strong>
         <span class="small muted">${esc(l.intro)}</span>
+        ${l.level > lv ? `<span class="small muted">Opens at ${levelLabel(extras.LEVELS[l.level - 1])}.</span>` : ""}
       </button></li>`;
-    })
-    .join("");
+  };
+  const open = lessons.filter((l) => l.level <= lv);
+  const later = lessons.filter((l) => l.level > lv);
   const done = lessons.filter((l) => progress.grammar[l.id]?.done).length;
   render(`${header(true)}
   <main>
     <h1>Grammar</h1>
     <p class="muted">Short lessons, each with a three-question check. ${done} of ${lessons.length} done.</p>
-    <ul class="scenarios">${rows}</ul>
+    <ul class="scenarios">${open.map(row).join("")}</ul>
+    ${later.length ? `<h2>Coming up</h2><p class="small muted">These open as you move up a level. You can read one early.</p><ul class="scenarios">${later.map(row).join("")}</ul>` : ""}
   </main>`);
+}
+
+// ---------- levels ----------
+
+function levelsView() {
+  const l = level();
+  const rows = extras.LEVELS.map((x) => {
+    const here = x.n === l.n;
+    return `<li class="rung ${here ? "here" : x.n < l.n ? "passed" : ""}">
+      <strong>${levelLabel(x)}${here ? ` <span class="tag new">You are here</span>` : x.n < l.n ? ` <span class="tag done-tag">✓</span>` : ""}</strong>
+      <span class="small muted">${x.from ? `Opens at ${x.from} cards known well, after a short check` : "Where everyone starts"}</span>
+      <ul class="small">${x.news.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+    </li>`;
+  }).join("");
+  render(`${header(true)}
+  <main class="levels">
+    <h1>Levels</h1>
+    <p class="muted">Each level adds a little. A card is “known well” once it is four days between reviews; you know ${l.known} so far.</p>
+    ${
+      l.canCheck
+        ? `<button class="primary big" data-go="check">Take the level-up check<small>${extras.CHECK_QUESTIONS} quick questions for ${levelLabel(l.next)} · about 2 minutes</small></button>`
+        : l.next
+          ? `<p class="note">${plural(l.toNext, "more card")} to know well before the check for ${levelLabel(l.next)}.</p>`
+          : ""
+    }
+    <ol class="ladder">${rows}</ol>
+    ${l.n > 1 ? `<button class="secondary" id="levelDown">Too hard? Go back to ${levelLabel(extras.LEVELS[l.n - 2])}</button>` : ""}
+    <p class="small muted">You can also pick any level in Settings.</p>
+  </main>`);
+  document.getElementById("levelDown")?.addEventListener("click", () => {
+    setLevel(l.n - 1);
+    levelsView();
+  });
+}
+
+let check = null;
+
+function checkView(fresh = false) {
+  const l = level();
+  if (!l.next) return levelsView();
+  if (fresh || !check) check = { qs: extras.checkQuestions(enabledPacks(), progress.cards, l.next.n), i: 0, correct: 0, picked: null };
+  const C = check;
+  const top = `<header class="top"><button class="link" data-go="levels">✕ Close</button><span class="small muted">Level-up check</span></header>`;
+  if (C.i >= C.qs.length) {
+    const passed = C.qs.length > 0 && C.correct >= Math.min(extras.CHECK_PASS, C.qs.length);
+    check = null;
+    if (passed) setLevel(l.next.n);
+    return render(`${top}
+    <main class="done">
+      <h1>${passed ? `¡Felicidades! ${levelLabel(l.next)}` : "Not yet"}</h1>
+      <p>${C.correct} of ${C.qs.length} right${passed ? "." : `; you need ${extras.CHECK_PASS}. A few more days of reviews and you'll have it. You can try again any time.`}</p>
+      ${passed ? `<h2>New at this level</h2><ul class="summary">${l.next.news.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p class="small muted">If it feels like too much, you can step back down from the Levels page.</p>` : ""}
+      <button class="primary big" data-go="home">Home</button>
+    </main>`);
+  }
+  const q = C.qs[C.i];
+  const answered = C.picked !== null;
+  render(`${top}
+    <main class="card-wrap">
+      <article class="card quiz">
+        <div class="tags"><span class="tag">Question ${C.i + 1} of ${C.qs.length}</span></div>
+        <p class="prompt" lang="${q.spanishPrompt ? esc(lang.code) : "en"}">${esc(q.prompt)}</p>
+        <div class="options">${q.options
+          .map((o, k) => {
+            const cls = answered ? (k === q.answer ? "right" : k === C.picked ? "wrong" : "") : "";
+            return `<button class="option ${cls}" data-choice="${k}" ${k === q.answer ? "data-ok" : ""} ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+          })
+          .join("")}</div>
+        ${answered ? `<p class="verdict ${C.picked === q.answer ? "good" : "low"}">${C.picked === q.answer ? "¡Correcto!" : "Not quite."}</p>` : ""}
+      </article>
+      ${answered ? `<button class="primary big" id="nextQ">${C.i + 1 < C.qs.length ? "Next question" : "See the result"}</button>` : `<p class="small muted center">${q.spanishPrompt ? "What does it mean?" : "How do you say it in Spanish?"}</p>`}
+    </main>`);
+  if (q.spanishPrompt && !answered && progress.settings.autoPlay) setTimeout(() => speakEs(q.es), 150);
+  $app.querySelectorAll("[data-choice]").forEach((b) =>
+    b.addEventListener("click", () => {
+      C.picked = Number(b.dataset.choice);
+      if (C.picked === q.answer) C.correct += 1;
+      if (!q.spanishPrompt) speakEs(q.es);
+      checkView();
+    }),
+  );
+  document.getElementById("nextQ")?.addEventListener("click", () => {
+    C.i += 1;
+    C.picked = null;
+    checkView();
+  });
 }
 
 function exampleList(examples) {
@@ -1171,30 +1315,97 @@ function lessonView(id, quiz = null) {
 
 function talksView() {
   const on = account.status === "on";
+  const lv = level().n;
+  const state = (sc) => extras.sceneReady(sc, lv, packs, progress.cards);
   const row = (sc) => {
     const t = progress.talks[sc.id];
-    const r = extras.readiness(sc.needs, packs, progress.cards);
-    return `<li><button class="scenario" data-start="talk:${esc(sc.id)}" ${on ? "" : "disabled"}>
+    const r = state(sc);
+    return `<li><button class="scenario" data-start="talk:${esc(sc.id)}" ${on || isGuided(sc) ? "" : "disabled"}>
         <strong>${esc(sc.title)}</strong>${t?.completed ? ` <span class="tag done-tag">✓ done</span>` : ""}
         <span class="small muted">${esc(sc.goal)}</span>
-        ${r.ready ? "" : `<span class="small muted">Opens after ${plural(r.left, "more phrase")} from ${esc(r.title)}.</span>`}
+        ${r.ready ? (isGuided(sc) ? `<span class="small muted">Choose your replies.</span>` : "") : `<span class="small muted">${r.levelOk ? `Opens after ${plural(r.left, "more phrase")} from ${esc(r.title)}.` : `Opens at ${levelLabel(extras.LEVELS[r.level - 1])}.`}</span>`}
       </button></li>`;
   };
-  const isReady = (sc) => extras.readiness(sc.needs, packs, progress.cards).ready;
+  const isReady = (sc) => state(sc).ready;
   const ready = scenarios.filter(isReady);
   const later = scenarios.filter((sc) => !isReady(sc));
   render(`${header(true)}
   <main>
     <h1>Conversation</h1>
     <p class="muted">Chat with a local in a travel scene. Type or say your answer in Spanish; you'll get a gentle correction on each message.</p>
-    ${on ? "" : `<p class="note warn">Conversations need sign-in, which isn't set up yet. ${esc(syncLine())}</p>`}
+    ${on ? "" : `<p class="note warn">Writing your own replies needs sign-in, which isn't set up yet. ${esc(syncLine())}</p>`}
     ${ready.length ? `<ul class="scenarios">${ready.map(row).join("")}</ul>` : `<p class="note">No scene is ready yet. A few more days of flashcards will open the first one.</p>`}
-    ${later.length ? `<h2>Coming up</h2><p class="small muted">These use phrases you haven't studied yet. Your sessions won't pick them until you have, but you can try one early.</p><ul class="scenarios">${later.map(row).join("")}</ul>` : ""}
+    ${later.length ? `<h2>Coming up</h2><p class="small muted">These are above your level or use phrases you haven't studied yet. Your sessions won't pick them until then, but you can try one early.</p><ul class="scenarios">${later.map(row).join("")}</ul>` : ""}
   </main>`);
 }
 
 function pickScenario() {
-  return extras.pickReady(scenarios, progress.talks, packs, progress.cards);
+  return extras.pickReady(scenarios, progress.talks, packs, progress.cards, level().n);
+}
+
+// At the Starter level a scene with a script is played by choosing replies.
+const isGuided = (sc) => level().n === 1 && sc.guided?.length > 0;
+
+function guidedView() {
+  if (!session.talk) {
+    const sc = session.talkScenario;
+    session.talk = { s: sc, guided: true, msgs: [{ role: "assistant", es: sc.opener.es, en: sc.opener.en }], step: 0, wrong: null, turns: 0, goal: false, speak: sc.opener.es };
+  }
+  const T = session.talk;
+  const g = T.s.guided[T.step];
+  const bubbles = T.msgs
+    .map(
+      (m) => `<li class="bubble ${m.role === "assistant" ? "them" : "me"}">
+        <p class="es" lang="${esc(lang.code)}">${esc(m.es)}</p>
+        <p class="en">${esc(m.en)}</p>
+        ${m.role === "assistant" ? `<span class="bubble-tools"><button class="icon sm" data-say="${esc(m.es)}" aria-label="Play">🔊</button><button class="icon sm" data-slow="${esc(m.es)}" aria-label="Play slowly">🐢</button></span>` : ""}
+      </li>`,
+    )
+    .join("");
+  render(`<header class="top">
+      <button class="link" id="quit">✕ Finish</button>
+      <span class="small muted">Conversation</span>
+    </header>
+    <main class="talk">
+      <section class="talk-head">
+        <h2 class="listen-title">${esc(T.s.title)}</h2>
+        <p class="small muted">${esc(T.s.scene)}</p>
+        <p class="small"><strong>Goal:</strong> ${esc(T.s.goal)}</p>
+      </section>
+      <ol class="chat" aria-live="polite">${bubbles}</ol>
+      ${
+        g
+          ? `<p class="small muted">Choose your reply:</p>
+             <div class="options">${g.options.map((o, k) => `<button class="option ${T.wrong === k ? "wrong" : ""}" data-reply="${k}" ${k === g.answer ? "data-ok" : ""} lang="${esc(lang.code)}">${esc(o.es)}</button>`).join("")}</div>
+             ${T.wrong !== null ? `<p class="verdict low">Not quite: that means “${esc(g.options[T.wrong].en)}”. Try another.</p>` : ""}`
+          : `<p class="note good">🎉 Goal complete! Next time, try saying each reply aloud first.</p>`
+      }
+      <button class="secondary big" id="endTalk">${g ? "End conversation" : "Finish conversation"}</button>
+    </main>`);
+  $app.querySelector(".chat").lastElementChild?.scrollIntoView({ block: "nearest" });
+  if (T.speak) {
+    const say = T.speak;
+    T.speak = null;
+    setTimeout(() => speakEs(say), 200);
+  }
+  document.getElementById("quit").onclick = () => doneView();
+  document.getElementById("endTalk").onclick = () => finishTalk();
+  $app.querySelectorAll("[data-reply]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const k = Number(b.dataset.reply);
+      if (k !== g.answer) {
+        T.wrong = k;
+        return guidedView();
+      }
+      T.msgs.push({ role: "user", ...g.options[k] }, { role: "assistant", ...g.reply });
+      T.wrong = null;
+      T.turns += 1;
+      T.step += 1;
+      T.goal = T.step >= T.s.guided.length;
+      T.speak = g.reply.es;
+      guidedView();
+    }),
+  );
 }
 
 let talkRecording = null;
@@ -1431,6 +1642,8 @@ $app.addEventListener("click", (e) => {
   else if (t.dataset.go === "grammar") grammarView();
   else if (t.dataset.go === "phrasebook") phrasebookView();
   else if (t.dataset.go === "progress") progressView();
+  else if (t.dataset.go === "levels") levelsView();
+  else if (t.dataset.go === "check") checkView(true);
   else if (t.dataset.lesson) lessonView(t.dataset.lesson);
   else if (t.dataset.start) startSession(t.dataset.start);
   else if (t.dataset.say) speakEs(t.dataset.say);

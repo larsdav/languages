@@ -226,3 +226,8 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 4px; border-ra
 
 .suggest { margin: 4px 0 8px; }
 .card.learn .answer { font-size: 1.15rem; }
+.level-line { border-left-color: var(--hit); }
+.ladder { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.rung { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.rung.here { border: 2px solid var(--accent); }
+.rung ul { margin: 4px 0 0; padding-left: 18px; }

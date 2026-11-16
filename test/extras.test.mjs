@@ -156,14 +156,46 @@ test("scenes wait until their phrases have been studied", () => {
   assert.equal(extras.pickReady(scenes, {}, packsById, {}), undefined);
 });
 
-test("the level follows how many cards are known well", () => {
-  const cards = (n) => Object.fromEntries([...Array(n)].map((_, i) => [`core/w${i}:f`, { interval: 4 }]));
-  assert.deepEqual(extras.levelFor({ "core/a:f": { interval: 1 }, "core/a:r": { interval: 9 } }), { n: 1, name: "Beginner", known: 0, fixed: false, toNext: 100 });
-  assert.equal(extras.levelFor(cards(100)).n, 2);
-  assert.equal(extras.levelFor(cards(349), "auto").toNext, 1);
-  assert.equal(extras.levelFor(cards(350)).name, "Advanced");
-  assert.equal(extras.levelFor(cards(350)).toNext, null);
-  const fixed = extras.levelFor(cards(350), 1);
-  assert.equal(fixed.n, 1);
-  assert.ok(fixed.fixed);
+test("the ladder places, gates and checks", () => {
+  const cards = (n, interval = 4) => Object.fromEntries([...Array(n)].map((_, i) => [`core/w${i}:f`, { interval }]));
+  assert.equal(extras.placement({ "core/a:f": { interval: 1 }, "core/a:r": { interval: 9 } }), 1);
+  assert.equal(extras.placement(cards(40)), 2);
+  assert.equal(extras.placement(cards(900)), 5);
+  // Knowing enough cards offers the check; it does not move the level by itself.
+  const l = extras.levelInfo(cards(45), 1);
+  assert.equal(l.n, 1);
+  assert.ok(l.canCheck);
+  assert.equal(l.next.name, "Beginner");
+  assert.equal(extras.levelInfo(cards(45), 2).toNext, 75);
+  assert.equal(extras.levelInfo(cards(900), 5).next, null);
+  assert.equal(extras.levelInfo(cards(900), 5).canCheck, false);
+  assert.equal(extras.levelInfo(cards(0), "auto").n, 1, "an unset level falls back to placement");
+  assert.deepEqual(extras.LEVELS.map((x) => x.from), [...extras.LEVELS.map((x) => x.from)].sort((a, b) => a - b));
+});
+
+test("multiple choice and the level-up check", () => {
+  const items = ["uno", "dos", "tres", "cuatro", "cinco"].map((es, i) => ({ id: es, es, en: `n${i}` }));
+  const c = extras.pickChoices(items[0], items, "en", 3);
+  assert.equal(c.options.length, 3);
+  assert.equal(c.options[c.answer], "n0");
+  assert.equal(new Set(c.options).size, 3);
+  const pack = { id: "core", items };
+  const cards = { "core/uno:f": { interval: 4 }, "core/dos:f": { interval: 1 } };
+  const up = extras.checkQuestions([pack], cards, 2);
+  assert.deepEqual(up.map((q) => q.prompt).sort(), ["dos", "uno"], "only studied cards are asked");
+  assert.ok(up.every((q) => q.spanishPrompt && q.options[q.answer].startsWith("n")));
+  const high = extras.checkQuestions([pack], cards, 4);
+  assert.ok(high.every((q) => !q.spanishPrompt && q.options[q.answer] === q.es), "higher checks ask for the Spanish");
+});
+
+test("scenes also wait for the learner's level", () => {
+  const packsById = { essentials: { id: "essentials", items: [{ id: "hola" }] } };
+  const cards = { "essentials/hola:f": {} };
+  const scenes = [1, 2, 3, 4].map((level) => ({ id: `s${level}`, needs: "essentials", level }));
+  assert.equal(extras.sceneReady(scenes[2], 2, packsById, cards).ready, false);
+  assert.equal(extras.sceneReady(scenes[2], 2, packsById, cards).levelOk, false);
+  assert.equal(extras.pickReady(scenes, {}, packsById, cards, 1).id, "s1");
+  assert.equal(extras.pickReady(scenes, {}, packsById, cards, 3).id, "s3", "the hardest open scene first");
+  assert.equal(extras.pickReady(scenes, { s3: { t: 9 }, s2: { t: 5 } }, packsById, cards, 3).id, "s1");
+  assert.equal(extras.pickReady(scenes, { s4: { t: 9 }, s3: { t: 5 } }, packsById, cards, 4).id, "s2", "level 1 scenes drop away by level 4");
 });

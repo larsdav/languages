@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { FILES } from "../dist/assets.js";
 import { mergeProgress } from "../public/js/merge.js";
 import { accessEmail } from "./access.js";
-import { chatTurn, cleanHistory } from "./chat.js";
+import { chatTurn, cleanHistory, styleFor } from "./chat.js";
 import { runNightly, sendReminder, localDayNumber } from "./nightly.js";
 
 const STT_MODEL = "@cf/openai/whisper-large-v3-turbo";
@@ -143,7 +143,7 @@ async function api(request, env, url) {
     if (!(await store.takeCall("chat", day, Number(env.CHAT_DAILY_LIMIT || 150)))) {
       return json({ error: "daily conversation limit reached" }, 429);
     }
-    const out = await chatTurn(env, scenario, history, [1, 2, 3].includes(body.level) ? body.level : 2);
+    const out = await chatTurn(env, scenario, history, styleFor([1, 2, 3, 4, 5].includes(body.level) ? body.level : 3));
     if (!out.reply) return json({ error: "no reply" }, 502);
     return json(out);
   }

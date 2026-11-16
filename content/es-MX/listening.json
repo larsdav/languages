@@ -1,10 +1,74 @@
 {
   "passages": [
     {
+      "id": "hola-corto",
+      "title": "Hello and goodbye",
+      "scene": "You pass a neighbor of your guesthouse in the morning.",
+      "needs": "essentials",
+      "level": 1,
+      "lines": [
+        { "who": "B", "es": "¡Hola! Buenos días.", "en": "Hello! Good morning." },
+        { "who": "A", "es": "Buenos días. ¿Cómo está?", "en": "Good morning. How are you?" },
+        { "who": "B", "es": "Bien, gracias. ¡Hasta luego!", "en": "Fine, thanks. See you later!" }
+      ],
+      "questions": [
+        { "q": "What time of day is it?", "options": ["Morning", "Afternoon", "Night"], "answer": 0 }
+      ]
+    },
+    {
+      "id": "bano-corto",
+      "title": "Where is the bathroom?",
+      "scene": "You ask a waiter a quick question.",
+      "needs": "essentials",
+      "level": 1,
+      "lines": [
+        { "who": "A", "es": "Disculpe, ¿dónde está el baño?", "en": "Excuse me, where is the bathroom?" },
+        { "who": "B", "es": "Aquí, a la derecha.", "en": "Here, on the right." },
+        { "who": "A", "es": "Muchas gracias.", "en": "Thank you very much." },
+        { "who": "B", "es": "De nada.", "en": "You're welcome." }
+      ],
+      "questions": [
+        { "q": "What are you looking for?", "options": ["The exit", "The bathroom", "The menu"], "answer": 1 }
+      ]
+    },
+    {
+      "id": "cuanto-corto",
+      "title": "How much is it?",
+      "scene": "You want a bottle of water at a small shop.",
+      "needs": "essentials",
+      "level": 1,
+      "lines": [
+        { "who": "A", "es": "Buenas tardes. Quiero un agua, por favor.", "en": "Good afternoon. I want a water, please." },
+        { "who": "B", "es": "Sí, claro.", "en": "Yes, of course." },
+        { "who": "A", "es": "¿Cuánto cuesta?", "en": "How much does it cost?" },
+        { "who": "B", "es": "Diez pesos.", "en": "Ten pesos." }
+      ],
+      "questions": [
+        { "q": "How much is the water?", "options": ["Two pesos", "Ten pesos", "Twelve pesos"], "answer": 1 }
+      ]
+    },
+    {
+      "id": "lejos-corto",
+      "title": "Is it far?",
+      "scene": "You ask someone on the street about the market.",
+      "needs": "getting-around",
+      "level": 1,
+      "lines": [
+        { "who": "A", "es": "Disculpe, ¿dónde está el mercado?", "en": "Excuse me, where is the market?" },
+        { "who": "B", "es": "Siga derecho. Está en la esquina.", "en": "Go straight ahead. It's at the corner." },
+        { "who": "A", "es": "¿Está lejos?", "en": "Is it far?" },
+        { "who": "B", "es": "No, está cerca de aquí.", "en": "No, it's near here." }
+      ],
+      "questions": [
+        { "q": "Is the market far?", "options": ["Yes, very far", "No, it's close", "It's closed"], "answer": 1 }
+      ]
+    },
+    {
       "id": "saludos",
       "title": "Saying hello",
       "scene": "You meet another guest at your guesthouse.",
       "needs": "essentials",
+      "level": 2,
       "lines": [
         { "who": "B", "es": "¡Hola! Buenos días.", "en": "Hello! Good morning." },
         { "who": "A", "es": "Buenos días. ¿Cómo está?", "en": "Good morning. How are you?" },
@@ -24,6 +88,7 @@
       "title": "A taxi downtown",
       "scene": "You get into a taxi at the airport in Guadalajara.",
       "needs": "getting-around",
+      "level": 3,
       "lines": [
         { "who": "B", "es": "Buenas tardes. ¿A dónde lo llevo?", "en": "Good afternoon. Where can I take you?" },
         { "who": "A", "es": "Al centro, por favor. Al hotel Morales.", "en": "Downtown, please. To the Hotel Morales." },
@@ -43,6 +108,7 @@
       "title": "At a taco stand",
       "scene": "You order at a street taco stand in Mexico City.",
       "needs": "food-lodging/Restaurants",
+      "level": 2,
       "lines": [
         { "who": "B", "es": "¿Qué le damos, güero?", "en": "What can we get you, blondie?", "note": "Güero is a friendly, common way to address a light-haired or light-skinned person" },
         { "who": "A", "es": "Me da tres tacos al pastor, por favor.", "en": "I'll have three tacos al pastor, please." },
@@ -62,6 +128,7 @@
       "title": "Asking the way",
       "scene": "You ask a woman on the street how to get to a museum.",
       "needs": "getting-around",
+      "level": 2,
       "lines": [
         { "who": "A", "es": "Disculpe, ¿cómo llego al Museo de Arte?", "en": "Excuse me, how do I get to the Art Museum?" },
         { "who": "B", "es": "Está cerca. Siga derecho tres cuadras.", "en": "It's close. Go straight three blocks." },
@@ -80,6 +147,7 @@
       "title": "Checking in",
       "scene": "You arrive at your hotel in Oaxaca.",
       "needs": "food-lodging/Lodging",
+      "level": 3,
       "lines": [
         { "who": "B", "es": "Bienvenido. ¿Tiene reservación?", "en": "Welcome. Do you have a reservation?" },
         { "who": "A", "es": "Sí, a nombre de Sam Miller.", "en": "Yes, under the name Sam Miller." },
@@ -98,6 +166,7 @@
       "title": "Bargaining at the market",
       "scene": "You want to buy a woven bag at a craft market.",
       "needs": "shopping-money/Shopping",
+      "level": 3,
       "lines": [
         { "who": "A", "es": "Buenas. ¿Cuánto cuesta esta bolsa?", "en": "Hi. How much is this bag?" },
         { "who": "B", "es": "Esa está en cuatrocientos.", "en": "That one is four hundred." },
@@ -116,6 +185,7 @@
       "title": "At the pharmacy",
       "scene": "You have a headache and go to a pharmacy.",
       "needs": "health-emergencies/At the pharmacy or doctor",
+      "level": 3,
       "lines": [
         { "who": "B", "es": "Buenos días. ¿En qué le puedo ayudar?", "en": "Good morning. How can I help you?" },
         { "who": "A", "es": "Me duele mucho la cabeza. ¿Tiene algo?", "en": "I have a bad headache. Do you have anything?" },
@@ -133,6 +203,7 @@
       "title": "Catching the bus",
       "scene": "You are at a bus stop in Puerto Vallarta.",
       "needs": "getting-around",
+      "level": 3,
       "lines": [
         { "who": "A", "es": "Disculpe, ¿este camión va a la playa?", "en": "Excuse me, does this bus go to the beach?" },
         { "who": "B", "es": "No, ese va al centro. Usted necesita el camión que dice Mismaloya.", "en": "No, that one goes downtown. You need the bus that says Mismaloya." },
@@ -151,6 +222,7 @@
       "title": "Ordering with an allergy",
       "scene": "You order dinner at a seafood restaurant in Veracruz.",
       "needs": "food-lodging/Restaurants",
+      "level": 4,
       "lines": [
         { "who": "B", "es": "¿Ya sabe qué va a pedir?", "en": "Do you know what you'll order?" },
         { "who": "A", "es": "Sí, pero soy alérgico a los camarones. ¿El pescado lleva camarón?", "en": "Yes, but I'm allergic to shrimp. Does the fish have shrimp in it?" },
@@ -169,6 +241,7 @@
       "title": "Renting a car",
       "scene": "You pick up a rental car at the Cancún airport.",
       "needs": "getting-around",
+      "level": 4,
       "lines": [
         { "who": "B", "es": "Su carro es un compacto automático. ¿Quiere agregar el seguro completo?", "en": "Your car is an automatic compact. Do you want to add full insurance?" },
         { "who": "A", "es": "¿Cuánto cuesta por día?", "en": "How much is it per day?" },
@@ -186,6 +259,7 @@
       "title": "Meeting a neighbor",
       "scene": "A neighbor in Miami starts a conversation in Spanish.",
       "needs": "florida/Neighbors and greetings",
+      "level": 3,
       "lines": [
         { "who": "B", "es": "Hola, ¿usted es el nuevo vecino?", "en": "Hi, are you the new neighbor?" },
         { "who": "A", "es": "Sí, me llamo Sam. Mucho gusto.", "en": "Yes, my name is Sam. Nice to meet you." },
@@ -203,6 +277,7 @@
       "title": "Morning coffee",
       "scene": "You order breakfast at a café.",
       "needs": "food-lodging/Restaurants",
+      "level": 2,
       "lines": [
         { "who": "B", "es": "Buenos días. ¿Qué le sirvo?", "en": "Good morning. What can I get you?" },
         { "who": "A", "es": "Un café americano y unos chilaquiles verdes, por favor.", "en": "An americano and green chilaquiles, please.", "note": "Chilaquiles are fried tortilla pieces in salsa, a classic breakfast" },
@@ -221,6 +296,7 @@
       "title": "A delayed flight",
       "scene": "An airline agent talks to you at the gate.",
       "needs": "getting-around",
+      "level": 4,
       "lines": [
         { "who": "B", "es": "Le informo que su vuelo está retrasado una hora.", "en": "I'm letting you know your flight is delayed one hour." },
         { "who": "A", "es": "¿A qué hora sale ahora?", "en": "What time does it leave now?" },

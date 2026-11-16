@@ -46,7 +46,10 @@ export function cleanHistory(messages) {
   return out;
 }
 
-// How the partner speaks at each learner level (1 beginner, 2 intermediate, 3 advanced).
+// The learner's level (1 to 5) picks one of three partner styles.
+export const styleFor = (level) => (level <= 2 ? 1 : level <= 4 ? 2 : 3);
+
+// How the partner speaks in each style (1 very simple with suggested replies, 2 simple, 3 natural).
 const LEVEL_STYLE = {
   1: "The learner is an absolute beginner who knows only a few dozen phrases. Stay in character but reply in ONE short sentence of at most eight words, in the present tense, using only very common words, and usually end with a simple question that helps the learner move toward the goal.",
   2: "Stay in character and reply as that person would, in simple, natural Mexican Spanish (beginner level, A1 to A2).\nKeep each reply to one or two short sentences, and usually end with a question or a prompt that helps the learner move toward the goal.",

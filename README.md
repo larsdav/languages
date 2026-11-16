@@ -30,13 +30,24 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
-- **Levels**: Beginner, Intermediate and Advanced, shown on the home screen.
-  The level rises on its own as you come to know cards well (100 forward
-  cards at a four-day interval, then 350) and can be fixed in Settings.
-  Beginner: at most 8 new cards a day, dialogues played slowly with the
-  Spanish text to read along, and a conversation partner who keeps to one
-  short sentence and suggests replies you can tap. Intermediate: slow
-  dialogues without the text. Advanced: native speed and fuller conversations.
+- **Levels**: five steps, shown on the home screen and on a Levels page that
+  lists what each one adds. A level opens when enough forward cards are known
+  well (a four-day interval: 40, 120, 250, 450) and you pass a two-minute,
+  eight-question check (six right). You can step back down from the Levels
+  page or pick any level in Settings.
+  1. *Starter*: pick each meaning from three choices; up to 6 new cards a
+     day; three- and four-line dialogues, slow, with the text; conversations
+     where you choose your reply from three (these work without sign-in).
+  2. *Beginner*: recall from memory; up to 8 new cards; full dialogues, slow,
+     with the text; conversations with suggested replies to tap.
+  3. *Elementary*: your full new-card setting; dialogues without the text;
+     you write your own replies.
+  4. *Intermediate*: near-native speed; harder scenes.
+  5. *Advanced*: native speed; the partner speaks naturally.
+
+  Every conversation scene, listening dialogue and grammar lesson has a
+  `level`; sessions and the "next lesson" suggestion only use ones at or below
+  yours, and the rest are listed under "Coming up".
 - **Taught before asked**: a new phrase is first shown with its meaning and
   audio ("Got it"), then comes back as a question a few cards later.
 - **Lesson order**: new phrases come from one pack at a time (Essentials
@@ -83,6 +94,14 @@ Spanish | English | optional note
 new folder with a `language.json` and one `.txt` file per pack; no code
 changes. Ids come from the Spanish text, so editing a phrase resets its
 progress.
+
+The core pack lists its sections under `mix` in `language.json`; the build
+deals the words out one section at a time in that order, so the first cards
+are a mix of food, numbers, verbs and little words rather than 75 little
+words in a row. Ids are unchanged, so progress is kept.
+
+A level 1 scenario needs a `guided` script: steps with three `options`, the
+index of the right `answer`, and the partner's `reply`.
 
 Each conversation scenario and listening dialogue has a `needs` field,
 `"pack"` or `"pack/Section"` (a `## Section` heading in the pack file), naming

@@ -2,6 +2,7 @@
   "lessons": [
     {
       "id": "gender-articles",
+      "level": 1,
       "title": "Masculine, feminine and “the”",
       "intro": "Every Spanish noun is masculine or feminine, and the little words around it change to match.",
       "points": [
@@ -51,6 +52,7 @@
     },
     {
       "id": "ser-estar",
+      "level": 2,
       "title": "Two ways to say “to be”: ser and estar",
       "intro": "Ser is for what something is. Estar is for where it is and how it is right now.",
       "points": [
@@ -92,6 +94,7 @@
     },
     {
       "id": "present-ar",
+      "level": 2,
       "title": "Present tense: -ar verbs",
       "intro": "Most Spanish verbs end in -ar. Drop the -ar and add an ending that shows who is doing it.",
       "points": [
@@ -132,6 +135,7 @@
     },
     {
       "id": "present-er-ir",
+      "level": 3,
       "title": "Present tense: -er and -ir verbs",
       "intro": "Verbs ending in -er and -ir share almost all their endings.",
       "points": [
@@ -165,6 +169,7 @@
     },
     {
       "id": "key-irregulars",
+      "level": 3,
       "title": "Four verbs you'll use every day",
       "intro": "Tener, ir, querer and poder break the pattern, and they cover a lot of travel Spanish.",
       "points": [
@@ -199,6 +204,7 @@
     },
     {
       "id": "questions",
+      "level": 2,
       "title": "Asking questions",
       "intro": "Questions start with ¿ and end with ?. For a yes-or-no question, just raise your voice at the end.",
       "points": [
@@ -237,6 +243,7 @@
     },
     {
       "id": "gustar-doler",
+      "level": 3,
       "title": "“I like” and “it hurts”",
       "intro": "Spanish says something “pleases” you rather than “you like it”. Me duele (it hurts me) works the same way.",
       "points": [
@@ -276,6 +283,7 @@
     },
     {
       "id": "ir-a",
+      "level": 3,
       "title": "Talking about plans: ir a…",
       "intro": "To say what you're going to do, use ir + a + the basic verb, just like English “going to”.",
       "points": [
@@ -300,6 +308,7 @@
     },
     {
       "id": "usted-tu",
+      "level": 1,
       "title": "Tú or usted?",
       "intro": "Spanish has two ways to say “you”. Tú is friendly; usted is polite. In Mexico, use usted with strangers, staff and older people until they switch to tú.",
       "points": [
@@ -327,6 +336,7 @@
     },
     {
       "id": "por-para",
+      "level": 4,
       "title": "Por or para?",
       "intro": "Both often mean “for”. A rule of thumb: para points to a goal or destination; por is about a reason, a route, an exchange or a time of day.",
       "points": [
@@ -357,6 +367,7 @@
     },
     {
       "id": "preterite-intro",
+      "level": 4,
       "title": "Saying what you did: a first look at the past",
       "intro": "To talk about something you did, Spanish uses the simple past (the preterite). Start with these forms.",
       "points": [
