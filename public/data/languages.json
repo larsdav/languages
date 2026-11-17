@@ -25,6 +25,19 @@
           "description": "About 500 of the most common words, underneath everything else.",
           "kind": "words",
           "defaultEnabled": true,
+          "mix": [
+            "Food and money",
+            "Numbers",
+            "People and pointing words",
+            "Verbs",
+            "Places and travel",
+            "Little words",
+            "People and home",
+            "Describing words",
+            "Time and weather",
+            "Things and ideas",
+            "Body and health"
+          ],
           "file": "es-MX/core.json",
           "count": 536
         },

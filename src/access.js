@@ -1,5 +1,5 @@
 // Checks the Cloudflare Access sign-in token on each API request.
-// Fails closed: without Access in front of the app, the API answers 401.
+// Fails closed: without Access in front of the app, or without the app's audience tag (ACCESS_AUD), the API answers 401.
 
 let certCache = { team: null, keys: null, at: 0 };
 
@@ -35,9 +35,10 @@ export async function accessEmail(request, env, { fetcher = fetch, now = Date.no
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  if (!team || !allowed.length) return null;
+  // ACCESS_AUD is required: without it a token issued for another app on the same Access team would pass.
+  if (!team || !env.ACCESS_AUD || !allowed.length) return null;
   const token = tokenFrom(request);
-  if (!token) return null;
+  if (!token || token.length > 16384) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
@@ -58,15 +59,21 @@ export async function accessEmail(request, env, { fetcher = fetch, now = Date.no
     if (typeof claims.exp !== "number" || claims.exp < secs) return null;
     if (claims.nbf && claims.nbf > secs + 60) return null;
     if (claims.iss !== `https://${team}`) return null;
-    if (env.ACCESS_AUD) {
-      const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-      if (!aud.includes(env.ACCESS_AUD)) return null;
-    }
+    const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (!aud.includes(env.ACCESS_AUD)) return null;
     const email = String(claims.email || "").toLowerCase();
     return allowed.includes(email) ? email : null;
   } catch {
     return null;
   }
+}
+
+// A request that changes something must come from the app's own pages: the browser says so with an Origin equal to
+// ours (or, with no Origin, Sec-Fetch-Site: same-origin). Another website can't send either with the sign-in cookie.
+export function sameOrigin(request, url) {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === url.origin;
+  return request.headers.get("sec-fetch-site") === "same-origin";
 }
 
 export function _resetCertCache() {

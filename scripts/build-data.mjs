@@ -47,12 +47,28 @@ export function parsePack(text, packId) {
   return items;
 }
 
+// Round-robins a pack's sections in the given order, so the first cards are
+// a mix (food, numbers, verbs…) instead of one long section after another.
+export function mixSections(items, order) {
+  const queues = new Map(order.map((s) => [s, []]));
+  for (const it of items) {
+    if (!queues.has(it.section)) throw new Error(`mix: section "${it.section}" is not listed`);
+    queues.get(it.section).push(it);
+  }
+  const out = [];
+  while (out.length < items.length) for (const q of queues.values()) if (q.length) out.push(q.shift());
+  return out;
+}
+
+const badLevel = (l) => !(Number.isInteger(l) && l >= 1 && l <= 5);
+
 export function validateListening(passages) {
   const ids = new Set();
   for (const p of passages) {
     if (!p.id || ids.has(p.id)) throw new Error(`listening: missing or duplicate id ${p.id}`);
     ids.add(p.id);
     if (!p.title || !p.lines?.length) throw new Error(`listening ${p.id}: needs a title and lines`);
+    if (badLevel(p.level)) throw new Error(`listening ${p.id}: needs a level from 1 to 5`);
     for (const l of p.lines) if (!l.es || !l.en || !l.who) throw new Error(`listening ${p.id}: each line needs who, es and en`);
     for (const q of p.questions || []) {
       if (!q.q || !Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) {
@@ -69,6 +85,22 @@ export function validateScenarios(scenarios) {
     ids.add(s.id);
     for (const k of ["title", "scene", "partner", "goal"]) if (!s[k]) throw new Error(`scenario ${s.id}: needs ${k}`);
     if (!s.opener?.es || !s.opener?.en) throw new Error(`scenario ${s.id}: needs an opener with es and en`);
+    if (badLevel(s.level)) throw new Error(`scenario ${s.id}: needs a level from 1 to 5`);
+    // Starter scenes are played by choosing replies, so they need the script.
+    if (s.level === 1 && !s.guided?.length) throw new Error(`scenario ${s.id}: a level 1 scene needs guided steps`);
+    for (const g of s.guided || []) {
+      const ok = g.options?.length >= 2 && g.options.every((o) => o.es && o.en) && g.answer >= 0 && g.answer < g.options.length && g.reply?.es && g.reply?.en;
+      if (!ok) throw new Error(`scenario ${s.id}: bad guided step`);
+    }
+  }
+}
+
+// Each scene's `needs` ("pack" or "pack/Section") must point at real content.
+export function validateNeeds(scenes, packItems, what) {
+  for (const s of scenes) {
+    const [pack, section] = String(s.needs || "").split("/");
+    if (!packItems[pack]) throw new Error(`${what} ${s.id}: needs "${s.needs}" does not name a pack`);
+    if (section && !packItems[pack].some((it) => it.section === section)) throw new Error(`${what} ${s.id}: no section "${section}" in ${pack}`);
   }
 }
 
@@ -78,6 +110,7 @@ export function validateGrammar(lessons) {
     if (!l.id || ids.has(l.id)) throw new Error(`grammar: missing or duplicate id ${l.id}`);
     ids.add(l.id);
     if (!l.title || !l.intro || !l.points?.length) throw new Error(`grammar ${l.id}: needs title, intro and points`);
+    if (badLevel(l.level)) throw new Error(`grammar ${l.id}: needs a level from 1 to 5`);
     for (const p of l.points) {
       if (!p.text && !p.examples && !p.table) throw new Error(`grammar ${l.id}: empty point`);
       if (p.table && p.table.rows.some((r) => r.length !== p.table.head.length)) throw new Error(`grammar ${l.id}: table row width`);
@@ -94,16 +127,20 @@ async function main() {
     const meta = JSON.parse(await readFile(join(CONTENT, dir.name, "language.json"), "utf8"));
     await mkdir(join(OUT, meta.code), { recursive: true });
     const packs = [];
+    const packItems = {};
     for (const pack of meta.packs) {
-      const items = parsePack(await readFile(join(CONTENT, dir.name, `${pack.id}.txt`), "utf8"), pack.id);
+      const parsed = parsePack(await readFile(join(CONTENT, dir.name, `${pack.id}.txt`), "utf8"), pack.id);
+      const items = pack.mix ? mixSections(parsed, pack.mix) : parsed;
       const file = `${meta.code}/${pack.id}.json`;
       await writeFile(join(OUT, file), JSON.stringify({ id: pack.id, items }, null, 0) + "\n");
+      packItems[pack.id] = items;
       packs.push({ ...pack, file, count: items.length });
       console.log(`${meta.code}/${pack.id}: ${items.length} items`);
     }
     if (meta.listening) {
       const { passages } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.listening), "utf8"));
       validateListening(passages);
+      validateNeeds(passages, packItems, "listening");
       await writeFile(join(OUT, meta.code, "listening.json"), JSON.stringify({ passages }) + "\n");
       meta.listening = `${meta.code}/listening.json`;
       console.log(`${meta.code}/listening: ${passages.length} passages`);
@@ -111,6 +148,7 @@ async function main() {
     if (meta.scenarios) {
       const { scenarios } = JSON.parse(await readFile(join(CONTENT, dir.name, meta.scenarios), "utf8"));
       validateScenarios(scenarios);
+      validateNeeds(scenarios, packItems, "scenario");
       await writeFile(join(OUT, meta.code, "scenarios.json"), JSON.stringify({ scenarios }) + "\n");
       meta.scenarios = `${meta.code}/scenarios.json`;
       console.log(`${meta.code}/scenarios: ${scenarios.length} scenarios`);

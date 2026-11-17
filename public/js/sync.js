@@ -24,12 +24,12 @@ export function pushProgress(lang, progress) {
 
 // One conversation turn: the partner's reply and feedback on the learner's
 // latest message. Returns { reply, feedback } or { error }.
-export async function sendChat(lang, scenarioId, messages) {
+export async function sendChat(lang, scenarioId, messages, level) {
   try {
     const res = await fetch("api/chat", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lang, scenarioId, messages }),
+      body: JSON.stringify({ lang, scenarioId, messages, level }),
       redirect: "manual",
     });
     if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) return { error: "signin" };

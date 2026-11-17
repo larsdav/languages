@@ -30,6 +30,33 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **Levels**: five steps, shown on the home screen and on a Levels page that
+  lists what each one adds. A level opens when enough forward cards are known
+  well (a four-day interval: 40, 120, 250, 450) and you pass a two-minute,
+  eight-question check (six right). You can step back down from the Levels
+  page or pick any level in Settings.
+  1. *Starter*: pick each meaning from three choices; up to 6 new cards a
+     day; three- and four-line dialogues, slow, with the text; conversations
+     where you choose your reply from three (these work without sign-in).
+  2. *Beginner*: recall from memory; up to 8 new cards; full dialogues, slow,
+     with the text; conversations with suggested replies to tap.
+  3. *Elementary*: your full new-card setting; dialogues without the text;
+     you write your own replies.
+  4. *Intermediate*: near-native speed; harder scenes.
+  5. *Advanced*: native speed; the partner speaks naturally.
+
+  Every conversation scene, listening dialogue and grammar lesson has a
+  `level`; sessions and the "next lesson" suggestion only use ones at or below
+  yours, and the rest are listed under "Coming up".
+- **Taught before asked**: a new phrase is first shown with its meaning and
+  audio ("Got it"), then comes back as a question a few cards later.
+- **Lesson order**: new phrases come from one pack at a time (Essentials
+  first, then down the Word packs list, or the trip's packs in trip mode),
+  mixed with core words. A conversation scene or listening dialogue is only
+  picked for a session once you've studied eight phrases from the part of a
+  pack it uses, so the first sessions are cards and speaking only, then
+  greetings, and ordering tacos waits for the restaurant phrases. Scenes that
+  aren't ready are listed under "Coming up" and can still be started by hand.
 - **Phrasebook**: search every phrase in English or Spanish, offline.
 - **Progress**: minutes per day, total hours, and a projection toward the
   plan's milestones (150 to 200 hours for travel conversation).
@@ -52,7 +79,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
 - **Flag** any card you doubt; flagged cards are listed in Settings for checking.
 - Progress is saved in the browser and, once signed in, synced through a
   Durable Object keyed by your sign-in email. Each card keeps the newest
-  review from any device.
+  review from any device. The server checks what a device sends before keeping it (only the app's own
+  fields, each record small; `src/store.js`), and progress too big for one
+  stored value (about 2 MB) is kept in parts, so a long history can't make
+  sync fail.
 - On a phone, use "Add to Home Screen" to get an app icon; it works offline.
 
 ## Content
@@ -68,6 +98,18 @@ new folder with a `language.json` and one `.txt` file per pack; no code
 changes. Ids come from the Spanish text, so editing a phrase resets its
 progress.
 
+The core pack lists its sections under `mix` in `language.json`; the build
+deals the words out one section at a time in that order, so the first cards
+are a mix of food, numbers, verbs and little words rather than 75 little
+words in a row. Ids are unchanged, so progress is kept.
+
+A level 1 scenario needs a `guided` script: steps with three `options`, the
+index of the right `answer`, and the partner's `reply`.
+
+Each conversation scenario and listening dialogue has a `needs` field,
+`"pack"` or `"pack/Section"` (a `## Section` heading in the pack file), naming
+the phrases it builds on; the build fails if it points at nothing.
+
 Listening dialogues are in `content/<language>/listening.json` and grammar
 lessons in `content/<language>/grammar.json`.
 
@@ -78,7 +120,9 @@ A first review pass and what still needs a native speaker are in
 
 The `/api/*` routes (sync and speech-to-text) only answer requests carrying a
 valid Cloudflare Access token for `ACCESS_TEAM_DOMAIN` whose email is in the
-`ACCESS_EMAILS` secret (and whose audience matches `ACCESS_AUD`, if set).
+`ACCESS_EMAILS` secret and whose audience matches `ACCESS_AUD` (the Access application's AUD tag, a variable in
+`wrangler.jsonc`; without it the API refuses everyone). Requests that change something must also come from the app's
+own pages (same `Origin`), and every reply carries a Content-Security-Policy and the other security headers.
 Without Access in front of the app they return 401, and the app falls back to
 on-device progress and self-checked speaking.
 
@@ -101,10 +145,13 @@ voice (about $0.03 per 1,000 characters), stored in the `languages-data` R2
 bucket, and cached by the browser for offline use. `TTS_DAILY_LIMIT` caps new
 generations per day.
 
-A cron trigger runs nightly at 01:00 UTC (7 or 8 pm Central): it backs up each
-allowed user's progress to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
-kept) and emails a reminder through Cloudflare Email Routing to anyone who
-hasn't practiced that day, unless they turned reminders off. The sender is
+A cron trigger runs every hour. At 01:00 UTC it backs up each allowed user's
+progress in every language to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
+kept). Every hour it emails a reminder through Cloudflare Email Routing to the
+people who chose that hour (Settings → Daily reminder; 7 pm in `TIME_ZONE` by
+default) and haven't practiced any language that day, unless they turned
+reminders off. One missed day a week is forgiven (a grace day): the streak
+carries on if you practice the day after, and that day's reminder says so. The sender is
 `EMAIL_FROM`; each recipient must be a verified destination address in Email
 Routing.
 

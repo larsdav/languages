@@ -61,7 +61,8 @@ test("streak grows on consecutive days and resets after a gap", () => {
   s = srs.recordSessionDay(s, 101);
   assert.equal(s.count, 2);
   assert.equal(srs.currentStreak(s, 102), 2, "still alive the next day before practicing");
-  assert.equal(srs.currentStreak(s, 103), 0);
+  assert.equal(srs.currentStreak(s, 103), 2, "one missed day is forgiven (the grace day; see extras.test.mjs)");
+  assert.equal(srs.currentStreak(s, 104), 0, "two missed days end it");
   s = srs.recordSessionDay(s, 104);
   assert.equal(s.count, 1);
   assert.equal(s.best, 2);

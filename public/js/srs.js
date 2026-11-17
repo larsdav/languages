@@ -116,15 +116,29 @@ export function pickNew(fresh, limit) {
   return out;
 }
 
-// Streak counts consecutive days with at least one finished session.
+// Streak counts consecutive days with at least one finished session. One missed day a week is forgiven (a
+// "grace day", for travel days and the like): the streak carries on if you practice the day after. `graceDay`
+// is the missed day the grace was last spent on.
+export const GRACE_EVERY_DAYS = 7;
+const graceReady = (s, today) => s.graceDay == null || today - s.graceDay > GRACE_EVERY_DAYS;
+
+// True when yesterday was missed and the grace day is what keeps the streak alive today.
+export function streakOnGrace(streak, today) {
+  return !!streak && streak.lastDay === today - 2 && streak.count > 0 && graceReady(streak, today);
+}
+
 export function currentStreak(streak, today) {
   if (!streak || streak.lastDay == null) return 0;
-  return streak.lastDay >= today - 1 ? streak.count : 0;
+  return streak.lastDay >= today - 1 || streakOnGrace(streak, today) ? streak.count : 0;
 }
 
 export function recordSessionDay(streak, today) {
   const s = streak && streak.lastDay != null ? streak : { count: 0, lastDay: null, best: 0 };
   if (s.lastDay === today) return s;
-  const count = s.lastDay === today - 1 ? s.count + 1 : 1;
-  return { count, lastDay: today, best: Math.max(s.best || 0, count) };
+  const grace = streakOnGrace(s, today);
+  const count = s.lastDay === today - 1 || grace ? s.count + 1 : 1;
+  const out = { count, lastDay: today, best: Math.max(s.best || 0, count) };
+  if (grace) out.graceDay = today - 1;
+  else if (s.graceDay != null) out.graceDay = s.graceDay;
+  return out;
 }
