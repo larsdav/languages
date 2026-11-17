@@ -1,0 +1,3 @@
+# Branches nobody pushes to directly, one per line. The first is the one that deploys: pull requests go into it.
+main
+ccr-5e05b020-ot79gg
