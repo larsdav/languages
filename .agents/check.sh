@@ -5,6 +5,6 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null
-for f in src/*.js public/*.js public/js/*.js scripts/*.mjs test/*.mjs; do [ -e "$f" ] || continue; node --check "$f"; done
+for f in src/*.js public/*.js public/js/*.js scripts/*.mjs scripts/*.cjs test/*.mjs test/e2e/*.cjs; do [ -e "$f" ] || continue; node --check "$f"; done
 out=$(npm run build 2>&1) || { printf '%s\n' "$out" | tail -n 40; exit 1; }
 out=$(npm test 2>&1) || { printf '%s\n' "$out" | tail -n 40; exit 1; }

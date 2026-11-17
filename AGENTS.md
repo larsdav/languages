@@ -11,7 +11,7 @@ hourly cron. `README.md` is the full reference; read the section you touch.
   (unit tests). A few seconds, no network.
 - One test file: `node --test test/srs.test.mjs`.
 - **A UI change:** `npm run e2e` starts `wrangler dev` with mocks (no sign-in, AI or network) and drives the main
-  flows in Chromium at phone size, about a minute. `E2E_SHOTS=<dir>` saves screenshots. It writes `.dev.vars` for
+  flows in Chromium at phone size, about a minute (needs Playwright with Chromium installed; not a dependency). `E2E_SHOTS=<dir>` saves screenshots. It writes `.dev.vars` for
   the run; check it is empty or gone afterwards.
 
 ## Layout
