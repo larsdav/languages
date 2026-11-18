@@ -30,6 +30,17 @@ A daily Spanish practice app for travel in Mexico and Florida.
   Each one gets a correction ("Better: …" with a short reason) and the
   partner replies in simple Spanish with English on tap. Full sessions end
   with one when you're signed in.
+- **How forms report problems**: the app has few forms (the conversation
+  box, the trip date, loading a progress file, the test-email button), and they
+  all work the same way. A required field is marked `*` with a note saying so
+  before anything is pressed. Pressing Send or Load with a problem sends
+  nothing, shows a plain sentence under the field, outlines it, and puts the
+  cursor there; the message goes as soon as the field is fixed. If the server
+  refuses, its reason is shown in words next to the form and what you typed
+  stays in the box. Screen readers hear it: the field is `aria-invalid`, points
+  at its message with `aria-describedby`, and the message is `role="alert"`.
+  Settings that save when changed (selects, toggles, the slider) cannot be
+  invalid, so they have no such checks.
 - **Levels**: five steps, shown on the home screen and on a Levels page that
   lists what each one adds. A level opens when enough forward cards are known
   well (a four-day interval: 40, 120, 250, 450) and you pass a two-minute,
@@ -162,11 +173,17 @@ For local development put `DEV_USER=you@example.com` (and optionally
 
 ```
 npm install
-npm test          # scheduler, content, sync and sign-in checks
+npm test          # scheduler, content, sync, form-rule and sign-in checks
 npm run dev       # local server via wrangler
 npm run e2e       # browser test of the main flows against wrangler dev with mocks
 npm run deploy    # manual deploy: build, test, deploy to Cloudflare Workers
 ```
+
+A new form uses `public/js/forms.js` and nothing else: put the rule in it as a
+pure function (the exact sentence is tested in `test/forms.test.mjs`), show it
+with `showError`, clear it with `clearError` on `input`, and send the cursor
+to `focusFirst`. Server refusals go through `explainFailure`, never a raw
+status or code. Messages are plain English for a learner.
 
 ## Deploys
 

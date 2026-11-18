@@ -22,8 +22,17 @@ export function pushProgress(lang, progress) {
   });
 }
 
+// What a failed request hands back: `error` is the kind ("signin", "server",
+// "offline", "network"), `status` the HTTP status (0 when none) and `code` the
+// server's own reason, so the page can explain it (see forms.js explainFailure).
+async function failure(res) {
+  const body = await res.json().catch(() => ({}));
+  return { error: "server", status: res.status, code: body.error || "", detail: body.detail || "" };
+}
+const noReach = () => ({ error: navigator.onLine === false ? "offline" : "network", status: 0, code: "" });
+
 // One conversation turn: the partner's reply and feedback on the learner's
-// latest message. Returns { reply, feedback } or { error }.
+// latest message. Returns { reply, feedback } or { error, status, code }.
 export async function sendChat(lang, scenarioId, messages, level) {
   try {
     const res = await fetch("api/chat", {
@@ -32,12 +41,11 @@ export async function sendChat(lang, scenarioId, messages, level) {
       body: JSON.stringify({ lang, scenarioId, messages, level }),
       redirect: "manual",
     });
-    if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) return { error: "signin" };
-    if (res.status === 429) return { error: "limit" };
-    if (!res.ok) return { error: "server" };
+    if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) return { error: "signin", status: 401, code: "" };
+    if (!res.ok) return await failure(res);
     return await res.json();
   } catch {
-    return { error: navigator.onLine === false ? "offline" : "network" };
+    return noReach();
   }
 }
 
@@ -45,10 +53,10 @@ export async function sendChat(lang, scenarioId, messages, level) {
 export async function sendTestReminder() {
   try {
     const res = await fetch("api/reminder-test", { method: "POST", redirect: "manual" });
-    if (res.type === "opaqueredirect" || res.status === 401) return { error: "signin" };
-    const body = await res.json().catch(() => ({}));
-    return res.ok ? body : { error: body.error || "server" };
+    if (res.type === "opaqueredirect" || res.status === 401) return { error: "signin", status: 401, code: "" };
+    if (!res.ok) return await failure(res);
+    return await res.json().catch(() => ({}));
   } catch {
-    return { error: "network" };
+    return noReach();
   }
 }

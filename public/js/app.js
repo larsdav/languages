@@ -6,6 +6,7 @@ import { canRecord, startRecording, transcribe } from "./recorder.js";
 import { speak, speakDialogue, stopSpeaking, spanishVoices, speechSupported } from "./speech.js";
 import { whoAmI, pushProgress, sendChat, sendTestReminder } from "./sync.js";
 import * as extras from "./extras.js";
+import * as forms from "./forms.js";
 
 const APP_NAME = "Spanish Practice"; // working name until one is chosen
 const STORE_KEY = "lp:v1";
@@ -463,6 +464,7 @@ async function settingsView() {
       </select>
     </label>
     <label class="field">Date <input type="date" id="tripDate" value="${esc(s.trip?.date || "")}"></label>
+    <span id="tripDateSlot"></span>
 
     <h2>Daily reminder</h2>
     <label class="toggle"><input type="checkbox" id="reminders" ${s.reminders !== false ? "checked" : ""}><span>Email me if I haven't practiced</span></label>
@@ -470,7 +472,7 @@ async function settingsView() {
       <select id="reminderHour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${(Number.isInteger(s.reminderHour) ? s.reminderHour : 19) === h ? "selected" : ""}>${((h + 11) % 12) + 1}:00 ${h < 12 ? "AM" : "PM"}</option>`).join("")}</select>
     </label>
     <p class="small muted">Central time. Nothing is sent on a day you've already practiced.</p>
-    ${account.status === "on" ? `<button class="secondary" id="testReminder">Send a test email</button><span class="small muted" id="reminderStatus"></span>` : ""}
+    ${account.status === "on" ? `<button class="secondary" id="testReminder">Send a test email</button><p class="small muted" id="reminderStatus" role="status"></p>` : ""}
 
     <h2>Sync between devices</h2>
     <p class="small sync ${account.status}">${syncLine()}</p>
@@ -490,6 +492,7 @@ async function settingsView() {
       <button class="secondary" id="export">Download progress</button>
       <label class="secondary filebtn">Load progress<input type="file" id="import" accept="application/json"></label>
     </div>
+    <span id="importSlot"></span>
     <button class="danger" id="reset">Reset progress on this device</button>
   </main>`);
 
@@ -505,22 +508,43 @@ async function settingsView() {
     touchSettings();
     speak("Hola, ¿cómo está? Bienvenido.", { langs: langs(), rate: s.rate, natural: natural() && { voice: s.naturalVoiceB } });
   });
-  const saveTrip = () => {
+  const tripDate = document.getElementById("tripDate");
+  const saveTrip = (e) => {
     const place = document.getElementById("tripPlace").value;
-    const date = document.getElementById("tripDate").value;
+    const date = tripDate.value;
+    const problem = forms.validateTrip({ place, date }, today());
+    if (problem) {
+      // Nothing is saved until the trip makes sense.
+      forms.showError(tripDate, problem, { after: document.getElementById("tripDateSlot") });
+      if (e?.target === tripDate) tripDate.focus();
+      return;
+    }
+    forms.clearError(tripDate);
     s.trip = place ? { place, date: date || null } : null;
     touchSettings();
   };
   bind("tripPlace", "change", saveTrip);
   bind("tripDate", "change", saveTrip);
+  bind("tripDate", "input", () => forms.clearError(tripDate));
   bind("reminders", "change", (e) => ((s.reminders = e.target.checked), touchSettings()));
   bind("reminderHour", "change", (e) => ((s.reminderHour = Number(e.target.value)), touchSettings()));
   bind("testReminder", "click", async (e) => {
     e.target.disabled = true;
     const out = document.getElementById("reminderStatus");
-    out.textContent = " Sending…";
+    out.className = "small muted";
+    out.textContent = "Sending…";
     const r = await sendTestReminder();
-    out.textContent = r.sent ? ` Sent to ${r.to}. Check your inbox (and spam).` : ` Couldn't send: ${r.error}${r.detail ? ` (${r.detail})` : ""}`;
+    if (r.sent) out.textContent = `Sent to ${r.to}. Check your inbox (and spam).`;
+    else {
+      out.className = "small field-error";
+      out.textContent = forms.explainFailure({ status: r.status, error: r.code, offline: r.error === "offline" });
+      if (r.detail) {
+        const d = document.createElement("span");
+        d.className = "muted";
+        d.textContent = ` (${r.detail})`;
+        out.append(d);
+      }
+    }
     e.target.disabled = false;
   });
   bind("newPerDay", "change", (e) => ((s.newPerDay = Number(e.target.value)), touchSettings()));
@@ -563,19 +587,23 @@ async function settingsView() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+  const importInput = document.getElementById("import");
+  bind("import", "click", () => forms.clearError(importInput));
   bind("import", "change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (data.lang !== lang.code || !data.progress?.cards) throw new Error("not a progress file for this language");
-      if (!confirm("Combine the file with the progress here? Newer reviews win for each card.")) return;
-      progress = normalizeProgress(mergeProgress(progress, normalizeProgress(data.progress)));
-      save();
-      homeView();
-    } catch (err) {
-      alert(`Could not load that file: ${err.message}`);
+    const text = await file.text();
+    e.target.value = "";
+    const problem = forms.validateProgressText(text, lang.code, lang.name);
+    if (problem) {
+      forms.showError(importInput, problem, { after: document.getElementById("importSlot") });
+      return forms.focusFirst($app);
     }
+    forms.clearError(importInput);
+    if (!confirm("Combine the file with the progress here? Newer reviews win for each card.")) return;
+    progress = normalizeProgress(mergeProgress(progress, normalizeProgress(JSON.parse(text).progress)));
+    save();
+    homeView();
   });
   bind("reset", "click", () => {
     const synced = account.status === "on";
@@ -1471,10 +1499,14 @@ function talkView() {
       ${T.error ? `<p class="note warn">${esc(T.error)}</p>` : ""}
       ${T.suggest.length && !T.busy ? `<div class="suggest"><span class="small muted">You could say:</span><ul class="hints">${T.suggest.map((p) => `<li><button class="link" data-fill="${esc(p.es)}" lang="${esc(lang.code)}">${esc(p.es)}</button> <span class="muted small">${esc(p.en)}</span></li>`).join("")}</ul></div>` : ""}
       ${T.goal ? `<p class="note good">🎉 Goal complete! Keep chatting or finish when you're ready.</p>` : ""}
-      <form class="composer" id="composer">
-        <input id="talkInput" lang="${esc(lang.code)}" autocomplete="off" autocapitalize="sentences" maxlength="400" placeholder="Escribe en español…" value="${esc(draft)}" ${T.busy ? "disabled" : ""}>
+      <form class="composer" id="composer" novalidate>
+        <label for="talkInput" class="sr">Your message (required)</label>
+        <input id="talkInput" lang="${esc(lang.code)}" autocomplete="off" autocapitalize="sentences" maxlength="400" placeholder="Escribe en español…" aria-required="true" aria-describedby="talkHelp" value="${esc(draft)}" ${T.busy ? "disabled" : ""}>
         ${canRecord() ? `<button type="button" class="icon" id="talkMic" aria-label="Say it">🎤</button>` : ""}
         <button class="primary" id="send" ${T.busy ? "disabled" : ""}>Send</button>
+        <span id="talkSlot"></span>
+        ${T.sendError ? `<p class="field-error" role="alert">${esc(T.sendError)}</p>` : ""}
+        <p class="small muted notes" id="talkHelp"><span aria-hidden="true">*</span> means required. Messages can be up to 400 characters.</p>
       </form>
       <button class="secondary big" id="endTalk">${T.goal ? "Finish conversation" : "End conversation"}</button>
     </main>`);
@@ -1509,8 +1541,15 @@ function talkView() {
       talkView();
     }),
   );
+  input.addEventListener("input", () => forms.clearError(input));
   document.getElementById("composer").onsubmit = (e) => {
     e.preventDefault();
+    if (T.busy) return;
+    const problem = forms.validateMessage(input.value);
+    if (problem) {
+      forms.showError(input, problem, { after: document.getElementById("talkSlot") });
+      return forms.focusFirst(e.target);
+    }
     sendTalk(input.value);
   };
   document.getElementById("talkMic")?.addEventListener("click", (e) => talkMic(e.currentTarget, input));
@@ -1548,6 +1587,7 @@ async function sendTalk(text) {
   const T = session.talk;
   text = text.trim();
   if (!text || T.busy) return;
+  T.sendError = null;
   const mine = { role: "user", es: text, pending: true };
   T.msgs.push(mine);
   T.busy = true;
@@ -1564,12 +1604,7 @@ async function sendTalk(text) {
     T.msgs.pop();
     T.turns -= 1;
     T.draft = text;
-    T.error =
-      res.error === "signin"
-        ? "Your sign-in expired. Reload the page to sign in again."
-        : res.error === "limit"
-          ? "Today's conversation limit is reached. It resets tomorrow."
-          : "Couldn't reach the conversation partner. Try sending again.";
+    T.sendError = forms.explainFailure({ status: res.status, error: res.code, offline: res.error === "offline" });
     if (res.error === "signin") account.status = "signin";
     return talkView();
   }
