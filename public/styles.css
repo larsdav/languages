@@ -115,7 +115,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .settings select { font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); max-width: 100%; }
 .settings input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--accent); }
 .filebtn { display: inline-flex; align-items: center; }
-.filebtn input { display: none; }
+.filebtn { position: relative; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.filebtn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .flags { padding-left: 18px; }
 
 .done { text-align: center; }
@@ -231,3 +233,14 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 4px; border-ra
 .rung { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .rung.here { border: 2px solid var(--accent); }
 .rung ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* How forms report problems (js/forms.js): message under the field, border change, not colour alone. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.field-error { color: var(--warn); font-weight: 600; margin: 4px 0; font-size: 0.9rem; }
+[aria-invalid="true"] { border: 2px solid var(--warn) !important; }
+.filebtn:has([aria-invalid="true"]) { border: 2px solid var(--warn); }
+.composer { flex-wrap: wrap; }
+.composer input { flex: 1 1 0; }
+.composer .notes, .composer .field-error, .composer #talkSlot { flex-basis: 100%; margin: 0; }
+.composer #talkSlot:empty { display: none; }
+#talkHelp { line-height: 1.3; }

@@ -27,6 +27,34 @@ const SHOTS = process.env.E2E_SHOTS || "";
   const soon = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
   await p.fill("#tripDate", soon);
   await p.dispatchEvent("#tripDate", "change");
+  // Forms: a date with no place is refused in words, not thrown away.
+  await p.selectOption("#tripPlace", "");
+  assert.match(await p.textContent("#tripDate-error"), /Choose where you're going, or clear the date\./);
+  assert.equal(await p.getAttribute("#tripDate", "aria-invalid"), "true");
+  assert.equal(await p.getAttribute("#tripDate", "aria-describedby"), "tripDate-error");
+  assert.equal(await p.getAttribute("#tripDate-error", "role"), "alert");
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("lp:v1:es-MX")).settings?.trip?.place), "mexico", "trip not changed");
+  await p.selectOption("#tripPlace", "mexico");
+  assert.equal(await p.$("#tripDate-error"), null);
+  assert.equal(await p.getAttribute("#tripDate", "aria-invalid"), null);
+  await p.fill("#tripDate", "2020-01-01");
+  await p.dispatchEvent("#tripDate", "change");
+  assert.match(await p.textContent("#tripDate-error"), /Pick a date that hasn't passed\./);
+  assert.equal(await p.evaluate(() => document.activeElement.id), "tripDate");
+  await p.fill("#tripDate", soon);
+  await p.dispatchEvent("#tripDate", "change");
+  assert.equal(await p.$("#tripDate-error"), null);
+  // A wrong file is explained next to the Load control; no alert().
+  p.on("dialog", (d) => { errors.push(`unexpected dialog: ${d.message()}`); d.dismiss(); });
+  await p.setInputFiles("#import", { name: "x.json", mimeType: "application/json", buffer: Buffer.from("nope") });
+  await p.waitForSelector("#import-error");
+  assert.match(await p.textContent("#import-error"), /That file isn't a progress backup\./);
+  await p.setInputFiles("#import", { name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"lang":"fr-FR","progress":{"cards":{}}}') });
+  await p.waitForFunction(() => /isn't a progress file for Spanish/.test(document.getElementById("import-error")?.textContent || ""));
+  assert.equal(await p.getAttribute("#import", "aria-invalid"), "true");
+  await p.evaluate(() => { document.getElementById("import-error")?.remove(); });
+  step("trip and file errors");
+
   await p.click("#testReminder");
   await p.waitForFunction(() => /Sent|Couldn't/.test(document.getElementById("reminderStatus").textContent));
   console.log("  reminder:", (await p.textContent("#reminderStatus")).trim());
@@ -88,6 +116,37 @@ const SHOTS = process.env.E2E_SHOTS || "";
   // Conversation: a correction lands in My mistakes.
   await p.click("[data-go=talks]");
   await p.click('[data-start="talk:taqueria"]');
+  // Empty Send: no request, a message, an outline, focus; typing clears it.
+  let chatCalls = 0;
+  await p.route("**/api/chat", (route) => {
+    chatCalls++;
+    route.continue();
+  });
+  assert.match(await p.textContent("#talkHelp"), /\* means required/);
+  assert.match(await p.textContent('label[for="talkInput"]'), /required/);
+  await p.fill("#talkInput", "   ");
+  await p.click("#send");
+  assert.match(await p.textContent("#talkInput-error"), /^Write something to send\.$/);
+  assert.equal(await p.getAttribute("#talkInput", "aria-invalid"), "true");
+  assert.match(await p.getAttribute("#talkInput", "aria-describedby"), /talkInput-error/);
+  assert.equal(await p.getAttribute("#talkInput-error", "role"), "alert");
+  assert.equal(await p.evaluate(() => document.activeElement.id), "talkInput");
+  assert.equal(chatCalls, 0, "no request for an empty message");
+  await shot("talk-error");
+  assert.ok((await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), "no sideways scroll");
+  await p.type("#talkInput", "H");
+  assert.equal(await p.$("#talkInput-error"), null);
+  assert.equal(await p.getAttribute("#talkInput", "aria-invalid"), null);
+  assert.equal(await p.getAttribute("#talkInput", "aria-describedby"), "talkHelp");
+  // A refused chat shows the reason and keeps the draft.
+  await p.unroute("**/api/chat");
+  await p.route("**/api/chat", (route) => route.fulfill({ status: 429, contentType: "application/json", body: '{"error":"daily limit"}' }));
+  await p.fill("#talkInput", "Hola amigo");
+  await p.click("#send");
+  await p.waitForSelector("#composer .field-error");
+  assert.match(await p.textContent("#composer .field-error"), /You've used today's conversation allowance\. It comes back tomorrow\./);
+  assert.equal(await p.inputValue("#talkInput"), "Hola amigo");
+  await p.unroute("**/api/chat");
   await p.fill("#talkInput", "Yo quiero dos taco");
   await p.click("#send");
   await p.waitForSelector("text=Added to My mistakes");
