@@ -25,6 +25,10 @@ A daily Spanish practice app for travel in Mexico and Florida.
   phrases to say aloud, then one listening dialogue.
 - **Short day** (about 8 minutes): up to 5 minutes of cards with 3 new ones,
   then two phrases aloud. It counts toward the streak.
+- **Refreshing keeps your place**: the plain screens (Word packs, Settings, Conversation, Grammar and an open grammar
+  lesson, Phrasebook, Progress, Levels) are kept in the address (`#grammar`, `#lesson/ser-estar`), so a refresh stays
+  on them. Home is the bare address. Practice sessions (cards, speaking, listening, conversation, the level check) are
+  never restored: a refresh in the middle of one goes Home. An unknown address or lesson opens Home.
 - **Conversation**: pick a scene (taquería, directions, hotel, market, taxi,
   pharmacy, lost luggage, a Miami neighbor), then type or say your messages.
   Each one gets a correction ("Better: …" with a short reason) and the

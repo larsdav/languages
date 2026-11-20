@@ -174,6 +174,32 @@ const SHOTS = process.env.E2E_SHOTS || "";
   await shot("progress");
   step("progress");
 
+  // A refresh keeps the plain screen (and an open grammar lesson); a practice session and bad addresses go Home.
+  await p.reload();
+  await p.waitForFunction(() => /hours practiced/.test(document.querySelector("main")?.textContent || ""));
+  assert.equal(await p.evaluate(() => location.hash), "#progress");
+  assert.match(await p.textContent("main"), /hours practiced/);
+  await p.click("[data-go=home]");
+  assert.equal(await p.evaluate(() => location.hash), "");
+  await p.click("[data-go=grammar]");
+  await p.click("[data-lesson]");
+  const lessonHash = await p.evaluate(() => location.hash);
+  assert.match(lessonHash, /^#lesson\//);
+  await p.reload();
+  await p.waitForSelector(".lesson");
+  assert.equal(await p.evaluate(() => location.hash), lessonHash);
+  await p.goto(BASE + "#lesson/nope");
+  await p.reload();
+  await p.waitForSelector(".home");
+  assert.equal(await p.evaluate(() => location.hash), "");
+  await p.click("[data-start]");
+  await p.waitForFunction(() => !document.querySelector(".home"));
+  assert.equal(await p.evaluate(() => location.hash), "");
+  await p.reload();
+  await p.waitForSelector(".home");
+  await p.click("[data-go=progress]"); // the next step starts by going Home
+  step("refresh keeps the screen");
+
   // Grammar lesson.
   await p.click("[data-go=home]");
   await p.click(".next-lesson[data-lesson]");
