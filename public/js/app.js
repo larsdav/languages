@@ -7,6 +7,7 @@ import { speak, speakDialogue, stopSpeaking, spanishVoices, speechSupported } fr
 import { whoAmI, pushProgress, sendChat, sendTestReminder } from "./sync.js";
 import * as extras from "./extras.js";
 import * as forms from "./forms.js";
+import { parseRoute, routeHash } from "./route.js";
 
 const APP_NAME = "Spanish Practice"; // working name until one is chosen
 const STORE_KEY = "lp:v1";
@@ -321,7 +322,15 @@ const NATURAL_VOICES = ["aquila", "selena", "estrella", "javier", "sirio", "nest
 
 // ---------- views ----------
 
+// A plain screen calls showing() just before render(); render() then writes it to the address (replace, not push) and
+// anything that did not (Home, practice sessions) clears it, so a refresh keeps only the plain screens.
+let nextRoute = "";
+function showing(screen, id) { nextRoute = routeHash(screen, id); }
 function render(html) {
+  try {
+    if (location.hash !== nextRoute) history.replaceState(null, "", location.pathname + location.search + nextRoute);
+  } catch {}
+  nextRoute = "";
   stopSpeaking();
   resetRecording();
   $app.innerHTML = html;
@@ -401,6 +410,7 @@ function packsView() {
       </li>`;
     })
     .join("");
+  showing("packs");
   render(`${header(true)}
   <main>
     <h1>Word packs</h1>
@@ -426,6 +436,7 @@ function packsView() {
 async function settingsView() {
   const s = progress.settings;
   const flagged = activeFlags();
+  showing("settings");
   render(`${header(true)}
   <main class="settings">
     <h1>Settings</h1>
@@ -1070,6 +1081,7 @@ function phrasebookView(query = "") {
     )
     .join("");
   const hadFocus = document.activeElement?.id === "pbSearch";
+  showing("phrasebook");
   render(`${header(true)}
   <main>
     <h1>Phrasebook</h1>
@@ -1103,6 +1115,7 @@ function progressView() {
   const lessonsDone = lessons.filter((l) => progress.grammar[l.id]?.done).length;
   const talksDone = Object.values(progress.talks).filter((t) => t.completed).length;
   const fmtH = (h) => (h < 10 ? h.toFixed(1) : Math.round(h));
+  showing("progress");
   render(`${header(true)}
   <main class="progress">
     <h1>Progress</h1>
@@ -1169,6 +1182,7 @@ function grammarView() {
   const open = lessons.filter((l) => l.level <= lv);
   const later = lessons.filter((l) => l.level > lv);
   const done = lessons.filter((l) => progress.grammar[l.id]?.done).length;
+  showing("grammar");
   render(`${header(true)}
   <main>
     <h1>Grammar</h1>
@@ -1190,6 +1204,7 @@ function levelsView() {
       <ul class="small">${x.news.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
     </li>`;
   }).join("");
+  showing("levels");
   render(`${header(true)}
   <main class="levels">
     <h1>Levels</h1>
@@ -1283,6 +1298,7 @@ function lessonView(id, quiz = null) {
   if (!l) return grammarView();
   const idx = lessons.indexOf(l);
   if (!quiz) {
+    showing("lesson", l.id);
     render(`${header(true)}
     <main class="lesson">
       <p class="small muted">Lesson ${idx + 1} of ${lessons.length}</p>
@@ -1365,6 +1381,7 @@ function talksView() {
   const isReady = (sc) => state(sc).ready;
   const ready = scenarios.filter(isReady);
   const later = scenarios.filter((sc) => !isReady(sc));
+  showing("talks");
   render(`${header(true)}
   <main>
     <h1>Conversation</h1>
@@ -1732,7 +1749,11 @@ async function boot() {
     if (lang.grammar) lessons = (await (await fetch(`data/${lang.grammar}`)).json()).lessons;
     if (lang.scenarios) scenarios = (await (await fetch(`data/${lang.scenarios}`)).json()).scenarios;
     progress = load();
-    homeView();
+    const start = parseRoute(location.hash, lessons.map((l) => l.id));
+    const opens = { packs: packsView, settings: settingsView, talks: talksView, grammar: grammarView, phrasebook: () => phrasebookView(), progress: progressView, levels: levelsView };
+    if (start.screen === "lesson") lessonView(start.id);
+    else if (opens[start.screen]) opens[start.screen]();
+    else homeView();
     connect();
   } catch (err) {
     $app.innerHTML = `<main><h1>Could not load</h1><p>${esc(err.message)}</p><button class="primary" id="retryLoad">Try again</button></main>`;
