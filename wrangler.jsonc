@@ -6,6 +6,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  // Smart Placement: run near the data it uses; kept here so a deploy doesn't reset it to Default.
+  "placement": { "mode": "smart" },
   "preview_urls": false,
   "ai": { "binding": "AI" },
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "languages-data" }],
