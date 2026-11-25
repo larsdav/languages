@@ -181,7 +181,7 @@ and its checks don't change. Every address the app uses is relative, so it works
 takes its API paths from its scope, and clears only its own `lp-` caches, because Home's apps share one origin (and so
 one cache storage). The install manifest has no `id`, so its identity follows `start_url` and differs between the two
 addresses. A sign-in through Home carries Home's Access audience, so Home's tag must be added to `ACCESS_AUD` (after
-the Access application exists) before the app works there.
+the Access application exists) before the app works there. Reminder emails link to the app's own address (`APP_URL`), not to Home.
 
 ## Development
 

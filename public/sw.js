@@ -47,6 +47,6 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html"))),
+      .catch(() => caches.open(CACHE).then((c) => c.match(e.request).then((r) => r || c.match("index.html")))), // only our own cache: the origin may be shared
   );
 });
