@@ -9,15 +9,19 @@
 }
 body { min-height: 100dvh; }
 #app { max-width: 560px; margin: 0 auto; padding: 0 var(--sp-4) calc(var(--sp-5) + env(safe-area-inset-bottom)); }
-main { padding-top: var(--sp-2); }
+main { padding: var(--sp-2) 0 0; } /* #app already pads the sides and bottom; the kit's main padding would double it */
 h1 { margin: var(--sp-2) 0 var(--sp-3); }
 h2 { font-size: var(--fs-lg); margin: var(--sp-5) 0 var(--sp-2); }
 .center { text-align: center; justify-content: center; }
-.warn { color: var(--warn); }
+.warn { color: var(--warn-text); } /* text on the page, not on a card: the kit's darker warning text */
 
-.top {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: calc(var(--sp-3) + env(safe-area-inset-top)) 0 var(--sp-3); gap: var(--sp-3);
+/* the kit's header bar, reaching both edges of the screen although it sits in #app's narrow column: the card colour
+   is a shadow and the bottom line a border image pushed past the box, neither of which takes room, so nothing scrolls
+   sideways */
+header.top {
+  justify-content: space-between; gap: var(--sp-3); margin: 0 calc(-1 * var(--sp-4)); padding-left: var(--sp-4); padding-right: var(--sp-4);
+  box-shadow: 0 0 0 100vmax var(--card); clip-path: inset(0 -100vmax);
+  border-image: linear-gradient(var(--line), var(--line)) 0 0 1 0 / 0 0 1px 0 / 0 100vmax;
 }
 .brand { font-weight: 700; }
 .lang { color: var(--muted); font-size: var(--fs-sm); }
@@ -30,7 +34,7 @@ button, .filebtn {
 .primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .primary:hover { filter: brightness(1.06); }
 .secondary, .filebtn { background: var(--surface); border: 1px solid var(--line); }
-.danger { background: transparent; color: var(--again); border: 1px solid var(--again); margin-top: var(--sp-5); }
+.danger { background: transparent; color: var(--bad-text); border: 1px solid var(--bad-line); margin-top: var(--sp-5); }
 button.link { padding: var(--sp-2) var(--sp-1); font-size: inherit; font-weight: 600; } /* the kit's link button, at Spanish's text size */
 .big { width: 100%; line-height: 1.3; font-weight: 600; display: flex; flex-direction: column; align-items: center; padding: var(--sp-4); font-size: var(--fs-lg); }
 .big small { font-weight: 400; font-size: var(--fs-sm); opacity: 0.85; }
@@ -91,7 +95,7 @@ button.link { padding: var(--sp-2) var(--sp-1); font-size: inherit; font-weight:
 
 /* Phase 2: speech checking, fill-in-the-blank, listening */
 .sync.on { color: var(--muted); }
-.sync.signin, .sync.error { color: var(--warn); }
+.sync.signin, .sync.error { color: var(--warn-text); }
 .mic { width: 100%; margin-top: var(--sp-4); }
 .mic-btn {
   background: var(--accent); color: var(--accent-ink); font-weight: 650; border-radius: 99px;
@@ -150,7 +154,7 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 var(--sp-1); b
 .bubble.typing { color: var(--muted); letter-spacing: 3px; }
 .bubble-tools { display: flex; gap: var(--sp-1); align-items: center; margin-top: var(--sp-1); }
 .fb { margin-top: var(--sp-2); font-size: var(--fs-md); }
-.fb.ok { color: var(--hit); font-weight: 600; }
+.fb.ok { color: color-mix(in srgb, var(--hit) 80%, var(--text)); font-weight: 600; } /* on the pale blue of my own bubble: a little darker than the card's green */
 .fb.fix { border-top: 1px dashed var(--line); padding-top: var(--sp-2); }
 .fb.fix p { margin: 2px 0; }
 .composer { display: flex; gap: var(--sp-2); align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-2) 0; }
@@ -198,7 +202,7 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 var(--sp-1); b
 
 /* How forms report problems (js/forms.js): message under the field, border change, not colour alone. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.field-error { color: var(--warn); font-weight: 600; margin: var(--sp-1) 0; font-size: var(--fs-md); }
+.field-error { color: var(--bad-text); font-weight: 600; margin: var(--sp-1) 0; font-size: var(--fs-md); }
 [aria-invalid="true"] { border: 2px solid var(--warn) !important; }
 .filebtn:has([aria-invalid="true"]) { border: 2px solid var(--warn); }
 .composer { flex-wrap: wrap; }
@@ -211,6 +215,7 @@ mark { background: var(--accent-soft); color: inherit; padding: 0 var(--sp-1); b
 @media (pointer: coarse), (max-width: 640px) {
   .toggle { min-height: var(--tap); align-items: center; }
   .toggle input { margin-top: 0; }
+  .icon.sm { width: var(--tap); height: var(--tap); min-height: var(--tap); }
 }
 /* Spanish's header has only its name (or a back link) and the language: room for the name on a phone */
 @media (max-width: 410px) { header.top .brand { display: inline-flex; } }
