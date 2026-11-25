@@ -47,7 +47,7 @@ button.link { padding: var(--sp-2) var(--sp-1); font-size: inherit; font-weight:
 .actions { display: grid; gap: var(--sp-3); margin: var(--sp-4) 0; }
 .menu { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); justify-content: center; }
 .note { background: var(--accent-soft); border-radius: var(--radius-sm); padding: var(--sp-3) var(--sp-4); color: var(--text); font-size: inherit; } /* not the kit's muted .note */
-.note.warn { background: transparent; border: 1px solid var(--line); }
+.note.warn { background: transparent; border: 1px solid var(--line); color: var(--warn-text); } /* after .note, which sets the text colour */
 
 .card-wrap { display: flex; flex-direction: column; gap: var(--sp-4); }
 .card {
