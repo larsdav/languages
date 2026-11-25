@@ -47,7 +47,7 @@ test("inside Home the service worker clears only its own old caches", async () =
   const { store } = await runSw("https://home.example/spanish/", ["notes-static-1", "run-static-2", "meals-shell", "lp-v6", "lp-audio-v1"]);
   for (const k of ["notes-static-1", "run-static-2", "meals-shell", "lp-audio-v1"]) assert.ok(store.has(k), k);
   assert.ok(!store.has("lp-v6"), "its own old cache is cleared");
-  assert.ok([...store.get("lp-v7").keys()].every((u) => u.startsWith("/spanish/")));
+  assert.ok([...store.get("lp-v8").keys()].every((u) => u.startsWith("/spanish/")));
 });
 
 test("inside Home the API is never cached and spoken audio is, under /spanish/", async () => {
@@ -61,7 +61,18 @@ test("inside Home the API is never cached and spoken audio is, under /spanish/",
 test("at its own address the service worker behaves as before", async () => {
   const { store, onFetch } = await runSw("https://languages.example/", ["lp-v6"]);
   assert.ok(!store.has("lp-v6"));
-  assert.ok(store.get("lp-v7").has("/") && store.get("lp-v7").has("/js/app.js"));
+  assert.ok(store.get("lp-v8").has("/") && store.get("lp-v8").has("/js/app.js"));
   assert.equal(onFetch("/api/sync"), "network");
   assert.equal(onFetch("/api/tts?voice=a&text=hola"), "handled");
+});
+
+test("the offline shell holds every stylesheet and script the page loads, so an installed app opens offline looking right", async () => {
+  const loaded = [...read("index.html").matchAll(/<(?:link[^>]*rel="stylesheet"[^>]*href|script[^>]*src)="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(loaded.includes("kit.css") && loaded.includes("styles.css"), loaded.join(", "));
+  const { store } = await runSw("https://languages.example/", []);
+  for (const f of loaded) assert.ok(store.get("lp-v8").has("/" + f), `${f} is in the service worker's shell`);
+});
+
+test("a warning note keeps the warning colour (.note sets text colour, so .note.warn must set it again)", () => {
+  assert.match(read("styles.css"), /\.note\.warn \{[^}]*color: var\(--warn-text\)/);
 });

@@ -2,9 +2,9 @@
 // but always picks up new content when online. The API is never cached.
 // It works wherever the app is served: at its own address (scope "/") or inside Home (scope "/spanish/"), so API
 // paths come from the scope. Home's apps share one origin and so one cache storage: only "lp-" caches are this app's.
-const CACHE = "lp-v7";
+const CACHE = "lp-v8";
 const BASE = new URL(self.registration.scope).pathname; // "/" or "/spanish/"
-const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg",
+const SHELL = ["./", "index.html", "kit.css", "styles.css", "manifest.webmanifest", "icon.svg",
   "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js", "js/extras.js", "js/forms.js", "js/route.js",
   "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json",
   "data/es-MX/food-lodging.json", "data/es-MX/shopping-money.json", "data/es-MX/health-emergencies.json",

@@ -339,7 +339,7 @@ function render(html) {
 
 function header(back = false) {
   return `<header class="top">
-    ${back ? `<button class="link" data-go="home" aria-label="Back to home">← Home</button>` : `<span class="brand">${esc(APP_NAME)}</span>`}
+    ${back ? `<button class="link" data-go="home" aria-label="Back to the Spanish start screen">← Spanish</button>` : `<span class="brand">${esc(APP_NAME)}</span>`}
     <span class="lang">${esc(lang.name)}</span>
   </header>`;
 }
@@ -1243,7 +1243,7 @@ function checkView(fresh = false) {
       <h1>${passed ? `¡Felicidades! ${levelLabel(l.next)}` : "Not yet"}</h1>
       <p>${C.correct} of ${C.qs.length} right${passed ? "." : `; you need ${extras.CHECK_PASS}. A few more days of reviews and you'll have it. You can try again any time.`}</p>
       ${passed ? `<h2>New at this level</h2><ul class="summary">${l.next.news.map((n) => `<li>${esc(n)}</li>`).join("")}</ul><p class="small muted">If it feels like too much, you can step back down from the Levels page.</p>` : ""}
-      <button class="primary big" data-go="home">Home</button>
+      <button class="primary big" data-go="home">Back to Spanish</button>
     </main>`);
   }
   const q = C.qs[C.i];

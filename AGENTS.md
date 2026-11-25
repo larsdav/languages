@@ -19,7 +19,9 @@ hourly cron. `README.md` is the full reference; read the section you touch.
 - `src/worker.js`: routes, the `ProgressStore` Durable Object. `src/store.js`: what sync keeps and its guards.
   `src/access.js`: the Access check. `src/chat.js`: conversation partner and corrections. `src/nightly.js`: the hourly
   cron (backups, reminders).
-- `public/`: the app (`index.html`, `styles.css`, `sw.js`, `js/`: `srs.js` scheduling, `sync.js`, `speech.js`, ...).
+- `public/`: the app (`index.html`, `styles.css`, `sw.js`, `js/`: `srs.js` scheduling, `sync.js`, `speech.js`, ...). `kit.css` is the
+  shared design kit, copied from larsdav/home (`public/_home/kit/`, README "Using the kit"): never edit it here;
+  `styles.css` adds only what it lacks.
 - `content/<language>/`: the word packs (`Spanish | English | note`), `language.json`, scenarios, listening and
   grammar. `npm run build` turns them into `public/data/` (committed: rebuild and commit it with any content change,
   never edit it by hand) and bundles `public/` into `dist/assets.js` (git-ignored).
