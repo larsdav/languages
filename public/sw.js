@@ -1,6 +1,9 @@
 // Network first, falling back to the cache, so the app works offline
 // but always picks up new content when online. The API is never cached.
+// It works wherever the app is served: at its own address (scope "/") or inside Home (scope "/spanish/"), so API
+// paths come from the scope. Home's apps share one origin and so one cache storage: only "lp-" caches are this app's.
 const CACHE = "lp-v7";
+const BASE = new URL(self.registration.scope).pathname; // "/" or "/spanish/"
 const SHELL = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg",
   "js/app.js", "js/srs.js", "js/speech.js", "js/cloze.js", "js/compare.js", "js/merge.js", "js/recorder.js", "js/sync.js", "js/extras.js", "js/forms.js", "js/route.js",
   "data/languages.json", "data/es-MX/core.json", "data/es-MX/essentials.json", "data/es-MX/getting-around.json",
@@ -14,7 +17,7 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== AUDIO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("lp-") && k !== CACHE && k !== AUDIO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const AUDIO = "lp-audio-v1";
@@ -22,7 +25,7 @@ const AUDIO = "lp-audio-v1";
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   // Natural-voice audio never changes for a given phrase: keep it for offline use.
-  if (e.request.method === "GET" && url.origin === location.origin && url.pathname === "/api/tts") {
+  if (e.request.method === "GET" && url.origin === location.origin && url.pathname === BASE + "api/tts") {
     e.respondWith(
       caches.open(AUDIO).then(async (c) => {
         const hit = await c.match(e.request);
@@ -34,7 +37,7 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/cdn-cgi/")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith(BASE + "api/") || url.pathname.startsWith("/cdn-cgi/")) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

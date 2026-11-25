@@ -35,8 +35,10 @@ export async function accessEmail(request, env, { fetcher = fetch, now = Date.no
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  // ACCESS_AUD is required: without it a token issued for another app on the same Access team would pass.
-  if (!team || !env.ACCESS_AUD || !allowed.length) return null;
+  // ACCESS_AUD is required: without it a token issued for another app on the same Access team would pass. It may list
+  // several (comma separated): the app's own Access application and Home's (larsdav/home), which forwards /spanish/ here.
+  const audiences = String(env.ACCESS_AUD || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!team || !audiences.length || !allowed.length) return null;
   const token = tokenFrom(request);
   if (!token || token.length > 16384) return null;
   const parts = token.split(".");
@@ -60,7 +62,7 @@ export async function accessEmail(request, env, { fetcher = fetch, now = Date.no
     if (claims.nbf && claims.nbf > secs + 60) return null;
     if (claims.iss !== `https://${team}`) return null;
     const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-    if (!aud.includes(env.ACCESS_AUD)) return null;
+    if (!aud.some((a) => typeof a === "string" && audiences.includes(a.toLowerCase()))) return null;
     const email = String(claims.email || "").toLowerCase();
     return allowed.includes(email) ? email : null;
   } catch {
