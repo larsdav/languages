@@ -135,7 +135,7 @@ A first review pass and what still needs a native speaker are in
 
 The `/api/*` routes (sync and speech-to-text) only answer requests carrying a
 valid Cloudflare Access token for `ACCESS_TEAM_DOMAIN` whose email is in the
-`ACCESS_EMAILS` secret and whose audience matches `ACCESS_AUD` (the Access application's AUD tag, a variable in
+`ACCESS_EMAILS` secret and whose audience is one of `ACCESS_AUD` (the Access application's AUD tag, and Home's, comma separated: a variable in
 `wrangler.jsonc`; without it the API refuses everyone). Requests that change something must also come from the app's
 own pages (same `Origin`), and every reply carries a Content-Security-Policy and the other security headers.
 Without Access in front of the app they return 401, and the app falls back to
@@ -172,6 +172,16 @@ Routing.
 
 For local development put `DEV_USER=you@example.com` (and optionally
 `STT_MOCK=some text`, `CHAT_MOCK=1`) in `.dev.vars`; the bypass only works on localhost.
+
+## Inside Home
+
+The app also opens inside Home (`larsdav/home`), at `https://home.therealdavidlarsen.workers.dev/spanish/`. Home
+forwards `/spanish/…` to this Worker over a service binding with `/spanish` taken off and the origin kept, so the API
+and its checks don't change. Every address the app uses is relative, so it works at either address. The service worker
+takes its API paths from its scope, and clears only its own `lp-` caches, because Home's apps share one origin (and so
+one cache storage). The install manifest has no `id`, so its identity follows `start_url` and differs between the two
+addresses. A sign-in through Home carries Home's Access audience, so Home's tag must be added to `ACCESS_AUD` (after
+the Access application exists) before the app works there. Reminder emails link to the app's own address (`APP_URL`), not to Home.
 
 ## Development
 

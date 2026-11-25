@@ -123,6 +123,13 @@ test("Access sign-in: accepts a valid token and rejects bad ones", async () => {
   assert.equal(await accessEmail(req(await makeToken(good, { keyPair })), { ...env, ACCESS_EMAILS: "" }, { fetcher, now }), null);
   // without the app's audience tag configured nobody gets in (a token for another app on the team would otherwise pass)
   assert.equal(await accessEmail(req(await makeToken(good, { keyPair })), { ...env, ACCESS_AUD: "" }, { fetcher, now }), null);
+  // a list of audiences: the app's own and Home's (which forwards /spanish/ here); any other still fails
+  const both = { ...env, ACCESS_AUD: "aud1, home-aud" };
+  assert.equal(await accessEmail(req(await makeToken({ ...good, aud: ["home-aud"] }, { keyPair })), both, { fetcher, now }), "me@example.com");
+  assert.equal(await accessEmail(req(await makeToken(good, { keyPair })), both, { fetcher, now }), "me@example.com");
+  assert.equal(await accessEmail(req(await makeToken({ ...good, aud: ["other"] }, { keyPair })), both, { fetcher, now }), null);
+  assert.equal(await accessEmail(req(await makeToken({ ...good, aud: ["home-aud"], email: "other@example.com" }, { keyPair })), both, { fetcher, now }), null);
+  assert.equal(await accessEmail(req(await makeToken({ ...good, aud: ["home-aud"] }, { keyPair })), { ...env, ACCESS_AUD: " , " }, { fetcher, now }), null);
   assert.equal(await accessEmail(req(await makeToken({ ...good, aud: undefined }, { keyPair })), env, { fetcher, now }), null);
 });
 
