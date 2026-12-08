@@ -114,15 +114,28 @@ export async function mergeInto(storage, lang, incoming) {
   return merged;
 }
 
-// Counts paid calls per kind per day so a bug cannot run up a bill. Earlier days' counters are removed.
-export async function takeCall(storage, kind, day, limit) {
-  const key = `${kind}:${day}`;
-  const used = (await storage.get(key)) || 0;
-  if (used >= limit) return false;
-  if (!used) {
+// Counts paid use per kind per day so a bug cannot run up a bill. Earlier days' counters are removed.
+// wants: [{ kind, limit, amount }]. Either every counter has room for its amount and all are taken, or none is
+// (false). A limit that is not a whole number of 0 or more refuses: a broken setting never means "no limit".
+// Inside a Durable Object these reads and writes run with no other request in between, so two requests at once
+// cannot both take the last of a limit.
+export async function takeQuota(storage, day, wants) {
+  const rows = [];
+  for (const { kind, limit, amount = 1 } of wants) {
+    if (!Number.isSafeInteger(limit) || limit < 0 || !Number.isSafeInteger(amount) || amount < 0) return false;
+    const key = `${kind}:${day}`;
+    const used = (await storage.get(key)) || 0;
+    if (used + amount > limit) return false;
+    rows.push({ kind, key, used, next: used + amount });
+  }
+  for (const { kind, key, used } of rows) {
+    if (used) continue;
     const old = [...(await storage.list({ prefix: `${kind}:` })).keys()].filter((k) => k !== key);
     if (old.length) await storage.delete(old.slice(0, 128));
   }
-  await storage.put(key, used + 1);
+  if (rows.length) await storage.put(Object.fromEntries(rows.map((r) => [r.key, r.next])));
   return true;
 }
+
+// One paid call of one kind.
+export const takeCall = (storage, kind, day, limit) => takeQuota(storage, day, [{ kind, limit, amount: 1 }]);

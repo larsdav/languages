@@ -11,6 +11,11 @@ export const DEFAULT_CHAT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 export const DEFAULT_CORRECTION_MODEL = "claude-opus-5-5";
 const MAX_TURNS = 24;
 const MAX_CHARS = 400;
+// The most Claude may write for one correction, its thinking included (the model always thinks a little, even at
+// low effort). The answer is four short fields: a message of at most MAX_CHARS rewritten, its English, and one or
+// two sentences, about 350 tokens at the very most and under 150 for a usual message; the rest is room for thinking
+// on a long message with many mistakes. Cut off, the answer is not used and Workers AI writes the correction instead.
+export const CORRECTION_MAX_TOKENS = 1024;
 
 const REPLY_SCHEMA = {
   type: "object",
@@ -150,7 +155,7 @@ async function claudeCorrection(env, prompt) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, ...(env.TEST_FETCH ? { fetch: env.TEST_FETCH } : {}) });
   const response = await client.beta.messages.create({
     model: env.CORRECTION_MODEL || DEFAULT_CORRECTION_MODEL,
-    max_tokens: 4000,
+    max_tokens: CORRECTION_MAX_TOKENS,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low", format: { type: "json_schema", schema: FEEDBACK_SCHEMA } },
@@ -158,6 +163,10 @@ async function claudeCorrection(env, prompt) {
     messages: [{ role: "user", content: prompt.user }],
   });
   if (response.stop_reason === "refusal") return null;
+  if (response.stop_reason === "max_tokens") {
+    console.error("Claude correction cut off at max_tokens, falling back");
+    return null;
+  }
   const text = response.content.find((b) => b.type === "text");
   return text ? readJson(text.text) : null;
 }
