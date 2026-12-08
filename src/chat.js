@@ -13,9 +13,9 @@ const MAX_TURNS = 24;
 const MAX_CHARS = 400;
 // The most Claude may write for one correction, its thinking included (the model always thinks a little, even at
 // low effort). The answer is four short fields: a message of at most MAX_CHARS rewritten, its English, and one or
-// two sentences, about 350 tokens at the very most and under 150 for a usual message. Cut off, the answer is not
-// used and Workers AI writes the correction instead.
-export const CORRECTION_MAX_TOKENS = 600;
+// two sentences, about 350 tokens at the very most and under 150 for a usual message; the rest is room for thinking
+// on a long message with many mistakes. Cut off, the answer is not used and Workers AI writes the correction instead.
+export const CORRECTION_MAX_TOKENS = 1024;
 
 const REPLY_SCHEMA = {
   type: "object",

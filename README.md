@@ -149,7 +149,7 @@ Conversations (`/api/chat`) use two jobs, each with a swappable model:
 the partner's reply runs on Workers AI (`CHAT_MODEL`), and corrections run on
 Claude (`CORRECTION_MODEL`, default `claude-opus-5-5` at low effort, with
 Anthropic's server-side fallback on) when the `ANTHROPIC_API_KEY` secret is
-set, otherwise on `CHAT_MODEL` too. Claude may write at most 600 tokens for one
+set, otherwise on `CHAT_MODEL` too. Claude may write at most 1,024 tokens for one
 correction, thinking included (`CORRECTION_MAX_TOKENS` in `src/chat.js`: the answer
 is four short fields, about 350 tokens at the very most). A failed Claude call, or
 one cut off at that limit, falls back to Workers AI. `CHAT_DAILY_LIMIT` caps turns
