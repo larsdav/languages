@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { FILES } from "../dist/assets.js";
-import { mergeInto, loadProgress, takeCall, MAX_BODY_CHARS } from "./store.js";
+import { mergeInto, loadProgress, takeCall, takeQuota, MAX_BODY_CHARS } from "./store.js";
+import { dailyLimit } from "./limits.js";
 import { accessEmail, sameOrigin } from "./access.js";
 import { chatTurn, cleanHistory, styleFor } from "./chat.js";
 import { runNightly, sendReminder, localDayNumber, latestPracticed } from "./nightly.js";
@@ -30,6 +31,14 @@ export class ProgressStore extends DurableObject {
 
   async takeCall(kind, day, limit) {
     return takeCall(this.ctx.storage, kind, day, limit);
+  }
+
+  // A new voice phrase: one call and its characters, both taken or neither.
+  async takeVoice(day, chars, callLimit, charLimit) {
+    return takeQuota(this.ctx.storage, day, [
+      { kind: "tts", limit: callLimit, amount: 1 },
+      { kind: "tts-chars", limit: charLimit, amount: chars },
+    ]);
   }
 }
 
@@ -89,7 +98,7 @@ async function api(request, env, url) {
     const cached = await env.DATA.get(key);
     if (cached) return new Response(cached.body, { headers: audioHeaders });
     const day = new Date().toISOString().slice(0, 10);
-    if (!(await store.takeCall("tts", day, Number(env.TTS_DAILY_LIMIT || 1500)))) {
+    if (!(await store.takeVoice(day, text.length, dailyLimit(env, "TTS_DAILY_LIMIT"), dailyLimit(env, "TTS_CHARS_DAILY_LIMIT")))) {
       return json({ error: "daily voice limit reached" }, 429);
     }
     const out = await env.AI.run(TTS_MODEL, { text, speaker: voice, encoding: "mp3" });
@@ -142,7 +151,7 @@ async function api(request, env, url) {
     if (!audio.length) return json({ error: "no audio" }, 400);
     if (audio.length > MAX_AUDIO_BYTES) return json({ error: "recording too long" }, 413);
     const day = new Date().toISOString().slice(0, 10);
-    if (!(await store.takeCall("stt", day, Number(env.STT_DAILY_LIMIT || 400)))) {
+    if (!(await store.takeCall("stt", day, dailyLimit(env, "STT_DAILY_LIMIT")))) {
       return json({ error: "daily speech limit reached" }, 429);
     }
     if (env.STT_MOCK) return json({ text: env.STT_MOCK });
@@ -166,7 +175,7 @@ async function api(request, env, url) {
     const history = cleanHistory(body.messages);
     if (!history) return json({ error: "bad messages" }, 400);
     const day = new Date().toISOString().slice(0, 10);
-    if (!(await store.takeCall("chat", day, Number(env.CHAT_DAILY_LIMIT || 150)))) {
+    if (!(await store.takeCall("chat", day, dailyLimit(env, "CHAT_DAILY_LIMIT")))) {
       return json({ error: "daily conversation limit reached" }, 429);
     }
     const out = await chatTurn(env, scenario, history, styleFor([1, 2, 3, 4, 5].includes(body.level) ? body.level : 3));

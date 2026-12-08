@@ -93,6 +93,24 @@ test("with a key, corrections go to Claude with fallbacks, structured output and
   assert.equal(sent.body.output_config.effort, "low");
   assert.equal(sent.body.output_config.format.type, "json_schema");
   assert.equal(sent.body.thinking, undefined);
+  // A correction is four short fields: it is never given room for thousands of tokens.
+  assert.equal(sent.body.max_tokens, 600);
+});
+
+test("a correction cut off at max tokens is not used: Workers AI writes it instead", async () => {
+  const calls = [];
+  const TEST_FETCH = async () =>
+    new Response(
+      JSON.stringify({
+        id: "msg_2", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason: "max_tokens", stop_sequence: null,
+        content: [{ type: "text", text: '{"ok":false,"corrected":"Quiero dos tacos.","explanation":"Plural","english":"I want two"}' }],
+        usage: { input_tokens: 10, output_tokens: 600 },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const out = await chatTurn({ AI: fakeAi(calls), ANTHROPIC_API_KEY: "test", TEST_FETCH }, taqueria, [{ role: "user", es: "Yo quiero dos taco" }]);
+  assert.equal(out.feedback.source, "workers-ai");
+  assert.equal(calls.length, 2);
 });
 
 test("a failing Claude call falls back to Workers AI", async () => {

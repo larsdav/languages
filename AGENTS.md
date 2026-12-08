@@ -17,7 +17,7 @@ hourly cron. `README.md` is the full reference; read the section you touch.
 ## Layout
 
 - `src/worker.js`: routes, the `ProgressStore` Durable Object. `src/store.js`: what sync keeps and its guards.
-  `src/access.js`: the Access check. `src/chat.js`: conversation partner and corrections. `src/nightly.js`: the hourly
+  `src/access.js`: the Access check. `src/limits.js`: the daily AI limits. `src/chat.js`: conversation partner and corrections. `src/nightly.js`: the hourly
   cron (backups, reminders).
 - `public/`: the app (`index.html`, `styles.css`, `sw.js`, `js/`: `srs.js` scheduling, `sync.js`, `speech.js`, ...). `kit.css` is the
   shared design kit, copied from larsdav/home (`public/_home/kit/`, README "Using the kit"): never edit it here;
@@ -38,8 +38,8 @@ hourly cron. `README.md` is the full reference; read the section you touch.
   otherwise).
 - Sync only keeps the app's own fields, each record small (`src/store.js`); a new field needs adding there, with a
   test.
-- The AI limits (`STT_DAILY_LIMIT`, `CHAT_DAILY_LIMIT`, `TTS_DAILY_LIMIT` in `wrangler.jsonc`) cap spending; keep
-  them. `/api/*` stays behind the Access check and same-origin writes.
+- The AI limits (`STT_DAILY_LIMIT`, `CHAT_DAILY_LIMIT`, `TTS_DAILY_LIMIT`, `TTS_CHARS_DAILY_LIMIT` in `wrangler.jsonc`,
+  read through `src/limits.js` so a typo falls back to the default) cap spending; keep them. `/api/*` stays behind the Access check and same-origin writes.
 - A behaviour change comes with a test that would have failed before it. Dates use `TIME_ZONE`; tests pass them in.
 - **Update `README.md` in the same change** when behaviour, content format, a route or a setting changes.
 - No new dependencies without asking.

@@ -149,16 +149,30 @@ Conversations (`/api/chat`) use two jobs, each with a swappable model:
 the partner's reply runs on Workers AI (`CHAT_MODEL`), and corrections run on
 Claude (`CORRECTION_MODEL`, default `claude-opus-5-5` at low effort, with
 Anthropic's server-side fallback on) when the `ANTHROPIC_API_KEY` secret is
-set, otherwise on `CHAT_MODEL` too. A failed Claude call falls back to
-Workers AI. `CHAT_DAILY_LIMIT` caps turns per person per day. Scenarios live
+set, otherwise on `CHAT_MODEL` too. Claude may write at most 600 tokens for one
+correction, thinking included (`CORRECTION_MAX_TOKENS` in `src/chat.js`: the answer
+is four short fields, about 350 tokens at the very most). A failed Claude call, or
+one cut off at that limit, falls back to Workers AI. `CHAT_DAILY_LIMIT` caps turns
+per person per day. Scenarios live
 in `content/<language>/scenarios.json`; the server reads them from the
 bundle, so the browser cannot change a scenario's prompt.
 
 Audio uses the device's voice, or (default when signed in) Deepgram Aura-2
 Spanish on Workers AI through `/api/tts`. Each phrase is generated once per
 voice (about $0.03 per 1,000 characters), stored in the `languages-data` R2
-bucket, and cached by the browser for offline use. `TTS_DAILY_LIMIT` caps new
-generations per day.
+bucket, and cached by the browser for offline use. New generations are capped per
+person per day both by count (`TTS_DAILY_LIMIT`, 1,500) and by characters
+(`TTS_CHARS_DAILY_LIMIT`, 60,000, about $1.80), since the voice is billed by the
+character: every phrase in the app in both voices is about 35,000 characters, and a
+day of spoken conversation replies about 22,000 more. A phrase is refused (and the
+device's voice used) when either would be passed; a refused phrase takes nothing.
+A cached phrase costs nothing and counts toward neither.
+
+The `*_DAILY_LIMIT` variables are read by `src/limits.js`: a value that is missing,
+empty or not a whole number (a typo such as `40o`) falls back to its default there,
+never to "no limit"; `0` turns that feature off. The counters live in each person's
+Durable Object and are checked and taken in one step, so two requests at once
+cannot both take the last of a limit.
 
 A cron trigger runs every hour. At 01:00 UTC it backs up each allowed user's
 progress in every language to R2 (`backups/<hash>/<lang>/<date>.json`, last 30
