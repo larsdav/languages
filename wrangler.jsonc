@@ -36,7 +36,7 @@
     "TTS_DAILY_LIMIT": "1500",
     "TTS_CHARS_DAILY_LIMIT": "60000",
     "TIME_ZONE": "America/Chicago",
-    "EMAIL_FROM": "languages@predigg.com",
+    "EMAIL_FROM": "languages@loonharbor.com",
     "APP_URL": "https://languages.therealdavidlarsen.workers.dev"
   },
   "observability": { "enabled": true }
